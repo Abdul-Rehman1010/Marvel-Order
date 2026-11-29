@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 
 import { db, ensureDatabase } from "@/lib/db";
+import { SESSION_COOKIE } from "@/lib/session-cookie";
 import { withWriteLock } from "@/lib/write-lock";
 
 /**
@@ -21,7 +22,7 @@ import { withWriteLock } from "@/lib/write-lock";
  * rows whose cookie can no longer exist. A rollback to the pre-1.4 code keeps working: it reads
  * `expires_at` as an expiry, and every extended row is far in the future.
  */
-export const SESSION_COOKIE = "nexus_session";
+export { SESSION_COOKIE };
 /** The longest cookie lifetime browsers honour (Chrome and Edge cap `Max-Age` at 400 days). */
 export const SESSION_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
 /** A session is pushed back to the full lifetime when it was last extended more than this long ago. */
@@ -93,8 +94,16 @@ export function clearSessionCookie(response: NextResponse) {
 
 /** The session behind the request's cookie, or `null`. A session is valid for as long as its row exists. */
 export async function getSession(request: NextRequest): Promise<Session | null> {
+  return getSessionByToken(requestToken(request));
+}
+
+/**
+ * The session for a raw cookie value, or `null`. Shared by the route handlers (through
+ * `getSession`) and the server-rendered page (2.4 step C), which reads the cookie with
+ * `await cookies()` instead of from a `NextRequest`.
+ */
+export async function getSessionByToken(token: string | undefined): Promise<Session | null> {
   await ensureDatabase();
-  const token = requestToken(request);
   if (!token) return null;
 
   const result = await db.execute({
@@ -119,14 +128,24 @@ export async function getSessionUser(request: NextRequest): Promise<SessionUser 
 }
 
 /**
- * Pushes the session's cookie (and its row) back to the full 400 days, if it was last extended
- * more than a day ago. Call it from route handlers only: a cookie can only be set on a response,
- * not while a Server Component renders. The app calls it on every load (`GET /api/progress`).
+ * True when the session was last extended more than a day ago, so `extendSession` would push it
+ * back. The server-rendered page cannot set a cookie, so it passes this to the client, which then
+ * calls `GET /api/progress` once to do it.
  */
-export async function extendSession(session: Session, response: NextResponse, now = new Date()) {
+export function sessionRenewalDue(session: Pick<Session, "expiresAt">, now = new Date()) {
   const due = Date.parse(session.expiresAt) < now.getTime() + LIFETIME_MS - EXTEND_AFTER_MS;
   // An unreadable stored date is treated as due, so the row is repaired.
-  if (!due && !Number.isNaN(Date.parse(session.expiresAt))) return false;
+  return due || Number.isNaN(Date.parse(session.expiresAt));
+}
+
+/**
+ * Pushes the session's cookie (and its row) back to the full 400 days, if it was last extended
+ * more than a day ago. Call it from route handlers only: a cookie can only be set on a response,
+ * not while a Server Component renders. The app calls `GET /api/progress` on load whenever
+ * `sessionRenewalDue` says so (on every load before 2.4 step C).
+ */
+export async function extendSession(session: Session, response: NextResponse, now = new Date()) {
+  if (!sessionRenewalDue(session, now)) return false;
 
   const expires = new Date(now.getTime() + LIFETIME_MS).toISOString();
   await withWriteLock(db, () =>

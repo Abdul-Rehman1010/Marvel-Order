@@ -15,8 +15,8 @@ function FlapDigit({ value }: { value: string }) {
   );
 }
 
-function FlapUnit({ unit, value }: { unit: Unit; value: number }) {
-  const label = String(value).padStart(2, "0");
+function FlapUnit({ unit, value }: { unit: Unit; value: number | null }) {
+  const label = value === null ? "--" : String(value).padStart(2, "0");
   return (
     <div className="flap-unit">
       <div className="flap-digits">
@@ -29,9 +29,15 @@ function FlapUnit({ unit, value }: { unit: Unit; value: number }) {
   );
 }
 
-export function DoomClock({ countdown }: { countdown: Record<Unit, number> }) {
+/**
+ * `countdown` is `null` on the server and during hydration (2.4 step C): the digits read "--" until
+ * the browser's own clock takes over, so the server HTML never shows a time that is already wrong.
+ */
+export function DoomClock({ countdown }: { countdown: Record<Unit, number> | null }) {
   const units: Unit[] = ["days", "hours", "minutes", "seconds"];
-  const srText = `${countdown.days} days, ${countdown.hours} hours, ${countdown.minutes} minutes, ${countdown.seconds} seconds until Avengers: Doomsday`;
+  const srText = countdown
+    ? `${countdown.days} days, ${countdown.hours} hours, ${countdown.minutes} minutes, ${countdown.seconds} seconds until Avengers: Doomsday`
+    : "Counting down to Avengers: Doomsday";
   return (
     <div className="doom-clock">
       <div className="doom-clock-head">
@@ -41,7 +47,7 @@ export function DoomClock({ countdown }: { countdown: Record<Unit, number> }) {
         {units.map((unit, index) => (
           <Fragment key={unit}>
             {index > 0 && <span className="flap-colon" aria-hidden="true">:</span>}
-            <FlapUnit unit={unit} value={countdown[unit]} />
+            <FlapUnit unit={unit} value={countdown ? countdown[unit] : null} />
           </Fragment>
         ))}
       </div>

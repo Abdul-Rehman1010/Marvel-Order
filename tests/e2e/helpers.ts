@@ -44,6 +44,36 @@ export function watchCspViolations(page: Page) {
   return violations;
 }
 
+/**
+ * Records every hydration problem React reports (2.4 step C): the server HTML and the first client
+ * render must match. Development builds log "Hydration failed …" or "A tree hydrated but …";
+ * production builds report minified React errors #418, #419, #421, #422, #423 and #425. Call
+ * before the first navigation; assert the list is empty at the end of the test.
+ */
+export function watchHydrationErrors(page: Page) {
+  const problems: string[] = [];
+  const isHydrationProblem = (text: string) =>
+    /hydrat|server rendered (HTML|text)|didn't match the client|Minified React error #4(18|19|21|22|23|25)/i.test(text);
+  page.on("console", (message) => {
+    if ((message.type() === "error" || message.type() === "warning") && isHydrationProblem(message.text())) problems.push(message.text());
+  });
+  page.on("pageerror", (error) => {
+    if (isHydrationProblem(error.message)) problems.push(error.message);
+  });
+  return problems;
+}
+
+/**
+ * Resolves once React has hydrated the page: it tags each DOM node it takes over with a
+ * `__reactFiber$…` key, and every screen of the app has a `<main>` root (2.4 step C).
+ */
+export async function waitForHydration(page: Page) {
+  await page.waitForFunction(() => {
+    const main = document.querySelector("main");
+    return Boolean(main && Object.keys(main).some((key) => key.startsWith("__reactFiber$")));
+  });
+}
+
 /** Creates an account through the API; the session cookie lands in the request's cookie jar. */
 export async function signUpViaApi(request: APIRequestContext, username: string) {
   const response = await request.post("/api/auth/signup", { data: { username, password: TEST_PASSWORD } });

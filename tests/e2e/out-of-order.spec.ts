@@ -1,5 +1,5 @@
 import { createClient } from "@libsql/client";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 import { E2E_DATABASE_URL } from "../../playwright.config";
 import { signUpViaApi, uniqueUsername, useOwnClientIp, waitForSync } from "./helpers";

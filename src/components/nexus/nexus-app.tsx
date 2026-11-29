@@ -1,0 +1,731 @@
+"use client";
+
+import Image from "next/image";
+import { ArrowDown, ArrowRight, Database, ListChecks, Search, Zap } from "lucide-react";
+import { Fragment, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+
+import {
+  CONTENT,
+  CONTENT_BY_ID,
+  MCU_CONTENT,
+  STREET_CONTENT,
+  XMEN_CONTENT,
+  type ContentItem,
+  type Universe,
+} from "@/lib/content";
+import { recapOf } from "@/lib/catalogue/extras";
+import { EMPTY_CATCH_UP, type CatchUpDraft } from "@/lib/client/catch-up";
+import {
+  actionToasts,
+  needsConfirmation,
+  rejectionNotice,
+  removedNotice,
+  skipImpact,
+  unwatchImpact,
+  type ToastSpec,
+  type UndoTarget,
+} from "@/lib/client/feedback";
+import { createRemoteGateway, type LoadResult } from "@/lib/client/gateway";
+import { isTitlePending } from "@/lib/client/outbox";
+import { useProgress, type DispatchResult, type SyncEvent } from "@/lib/client/use-progress";
+import type { Action } from "@/lib/engine/reducer";
+import {
+  EMPTY_STATE,
+  isOutstanding,
+  isSkipped,
+  lockReason,
+  outOfOrderTitles,
+  progressKey,
+  watchedUnitCount,
+  type SkipReason,
+} from "@/lib/engine/state";
+import { getStats } from "@/lib/engine/stats";
+import type { FirstScreen } from "@/lib/first-screen";
+import { normalizeWatchTitle } from "@/lib/watch-links";
+import { backdropUrl } from "@/lib/media";
+import { useHydrated } from "@/lib/use-hydrated";
+import { useGlassSpotlight } from "@/lib/use-motion";
+import { DoomClock } from "@/components/nexus/doom-clock";
+import { ToastStack, type DelightToast, type DelightToastInput } from "@/components/nexus/toast-stack";
+import { CommandPalette } from "@/components/nexus/command-palette";
+import { MultiverseShelf } from "@/components/nexus/multiverse-shelf";
+import { LoreExperience } from "@/components/nexus/lore-experience";
+import { AccountPanel } from "@/components/nexus/account-panel";
+import { SkipConfirmation } from "@/components/nexus/skip-confirmation";
+import { CatchUpWizard, type CatchUpFailure } from "@/components/nexus/catch-up-wizard";
+import { ArchiveToolbar, type FormatFilter, type ProgressFilter, type RequirementFilter } from "@/components/nexus/archive-toolbar";
+import { AuthScreen } from "@/components/nexus/auth-screen";
+import { DetailDrawer } from "@/components/nexus/detail-drawer";
+import { visibleLock } from "@/components/nexus/helpers";
+import { LoadingScreen } from "@/components/nexus/loading-screen";
+import { GlobalStatusRow, LocalStatusRow, NextOperationPanel } from "@/components/nexus/status-panels";
+import { TimelineCard } from "@/components/nexus/timeline-card";
+import { Topbar } from "@/components/nexus/topbar";
+import type { NexusApiRequest, PendingUnwatch } from "@/components/nexus/types";
+import { UniverseSwitch } from "@/components/nexus/universe-switch";
+import { UnwatchConfirmation } from "@/components/nexus/unwatch-confirmation";
+
+type User = { id: string; username: string };
+
+const browserApiRequest: NexusApiRequest = (path, init) => fetch(path, init);
+
+/** Midnight at the start of release day, in the viewer's time zone. */
+const DOOMSDAY = new Date("2026-12-18T00:00:00");
+/**
+ * The same date at midnight UTC. The server and the first client render (hydration) use it, so they
+ * agree whatever the two time zones are; the viewer's own midnight takes over right after (2.4 step C).
+ */
+const DOOMSDAY_UTC = new Date("2026-12-18T00:00:00Z");
+
+function useCountdown() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const seconds = Math.max(0, Math.floor((DOOMSDAY.getTime() - now) / 1000));
+  return {
+    days: Math.floor(seconds / 86400),
+    hours: Math.floor((seconds % 86400) / 3600),
+    minutes: Math.floor((seconds % 3600) / 60),
+    seconds: seconds % 60,
+  };
+}
+
+/** The ticking clock renders only after hydration: the server cannot know the viewer's second or time zone. */
+function DoomsdayCountdown() {
+  const countdown = useCountdown();
+  const hydrated = useHydrated();
+  return <DoomClock countdown={hydrated ? countdown : null} />;
+}
+
+/** How long each kind of toast stays. The checkpoint toast's Undo is offered for 6 s. */
+function toastLifetime(toast: ToastSpec) {
+  if (toast.kind === "checkpoint") return toast.undo ? 6000 : 5600;
+  return toast.kind === "unlock" ? 6800 : 7200;
+}
+
+/** An un-watch; with `restoreSkip` it is the Undo of a watch that ended a skip. */
+function unwatchAction(item: ContentItem, episode: number, restoreSkip?: SkipReason): Action {
+  return { type: "unwatch", contentId: item.id, episode, ...(restoreSkip ? { restoreSkip } : {}) };
+}
+
+
+/**
+ * `initial` is what the server read for the first render (src/app/page.tsx, 2.4 step C). It seeds
+ * the state below and is not read again: after that, everything goes through the gateway.
+ */
+export default function MarvelNexus({ initial, request = browserApiRequest }: { initial: FirstScreen; request?: NexusApiRequest }) {
+  // The server's answer; `null` when it could not read the database (then the client loads, as before 2.4).
+  const [firstSession] = useState(initial.session);
+  const signedIn = firstSession?.kind === "signed-in" ? firstSession : null;
+  const [user, setUser] = useState<User | null>(signedIn?.user ?? null);
+  // Progress lives in the client store (src/lib/client/use-progress.ts), not in this component:
+  // what is on screen is the server's last answer with every unsent change applied on top.
+  const [gateway] = useState(() => createRemoteGateway(request));
+  const progress = useProgress(gateway, signedIn?.state);
+  const { store } = progress;
+  const viewingState = progress.state;
+  const viewing = progress.index;
+  // The clock the release locks are checked against. Refreshed each minute so a title opens on
+  // its release date without a reload. Until hydration it is the server's render time, so the
+  // first client render matches the server HTML.
+  const hydrated = useHydrated();
+  const [serverNow] = useState(() => Date.parse(initial.serverNow));
+  const [clientNow, setNow] = useState(() => Date.now());
+  const now = hydrated ? clientNow : serverNow;
+  const [databaseMode, setDatabaseMode] = useState(signedIn?.databaseMode ?? "TIMELINE VAULT");
+  const [loading, setLoading] = useState(!firstSession);
+  const [universe, setUniverse] = useState<Universe>("mcu");
+  const [requirementFilter, setRequirementFilter] = useState<RequirementFilter>("all");
+  const [formatFilter, setFormatFilter] = useState<FormatFilter>("all");
+  const [progressFilter, setProgressFilter] = useState<ProgressFilter>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selected, setSelected] = useState<ContentItem | null>(null);
+  const [loreOpen, setLoreOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [hasRecoveryCode, setHasRecoveryCode] = useState(signedIn?.hasRecoveryCode ?? true);
+  // Shown on the sign-in screen after the account panel signs this device out.
+  const [signedOutNotice, setSignedOutNotice] = useState("");
+  const [notice, setNotice] = useState("");
+  const noticeTimerRef = useRef<number | null>(null);
+  const [delightToasts, setDelightToasts] = useState<DelightToast[]>([]);
+  const delightIdRef = useRef(0);
+  const [loadError, setLoadError] = useState("");
+  const [pendingUnwatch, setPendingUnwatch] = useState<PendingUnwatch | null>(null);
+  /** A title waiting for the user to confirm the skip. */
+  const [pendingSkip, setPendingSkip] = useState<ContentItem | null>(null);
+  /** The catch-up wizard (2.3), open when set: where it starts, and why the last attempt was not saved. */
+  const [catchUp, setCatchUp] = useState<{ draft: CatchUpDraft; failure: CatchUpFailure | null } | null>(null);
+  // The last catch-up sent, so the wizard can come back if the server refuses it after it closed.
+  const lastCatchUpRef = useRef<{ action: Action; draft: CatchUpDraft } | null>(null);
+  // "How it works" swaps the wizard for the lore guide; the wizard returns when the guide closes.
+  const catchUpAfterLoreRef = useRef<CatchUpDraft | null>(null);
+  // public/watch-links.csv, read and parsed on the server (2.4 step C).
+  const [watchCatalogue] = useState(() => ({ links: new Map(initial.watchLinks.links), loaded: true }));
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [nextCardVisible, setNextCardVisible] = useState(true);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  useGlassSpotlight();
+
+  /** Shows a short message in the toast slot; a newer message replaces it and restarts its timer. */
+  const showNotice = useCallback((text: string, ms = 4200) => {
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    setNotice(text);
+    noticeTimerRef.current = window.setTimeout(() => {
+      noticeTimerRef.current = null;
+      setNotice("");
+    }, ms);
+  }, []);
+
+  /** Takes in what `GET /api/progress` returned: the signed-in user and their progress, or why not. */
+  function applyLoaded(result: LoadResult) {
+    if (result.kind === "aborted") return;
+    if (result.kind === "signed-out") {
+      setUser(null);
+      store.reset(EMPTY_STATE);
+    } else if (result.kind === "unavailable") {
+      setLoadError("The local timeline vault is unavailable.");
+    } else {
+      setUser(result.user);
+      store.reset(result.state);
+      setDatabaseMode(result.databaseMode);
+      setHasRecoveryCode(result.hasRecoveryCode);
+    }
+    setLoading(false);
+  }
+
+  async function loadProgress() {
+    setLoading(true);
+    setLoadError("");
+    applyLoaded(await gateway.load());
+  }
+
+  async function handleAuthenticated(isNewAccount: boolean) {
+    setSignedOutNotice("");
+    await loadProgress();
+    // A new account starts with the catch-up wizard (2.3); it links to the lore guide ("How it works").
+    if (isNewAccount) openCatchUp();
+  }
+
+  const onFirstLoad = useEffectEvent((result: LoadResult) => applyLoaded(result));
+  useEffect(() => {
+    const controller = new AbortController();
+    if (firstSession) {
+      // The server already rendered this session. `GET /api/progress` is still what pushes the
+      // session cookie back to 400 days (a page cannot set cookies), so it is called once when due;
+      // its answer matches what the server just rendered and is not used.
+      if (firstSession.kind === "signed-in" && firstSession.renewSession) void gateway.load(controller.signal);
+    } else {
+      void gateway.load(controller.signal).then((result) => onFirstLoad(result));
+    }
+    return () => controller.abort();
+  }, [gateway, firstSession]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const outOfOrder = useMemo(() => new Set(outOfOrderTitles(viewingState)), [viewingState]);
+  const items = universe === "mcu" ? MCU_CONTENT : universe === "xmen" ? XMEN_CONTENT : STREET_CONTENT;
+  const itemIndexById = useMemo(() => new Map(items.map((entry, index) => [entry.id, index])), [items]);
+  const trackStats = useMemo(() => getStats(items, viewing, { includeOptional: true }), [items, viewing]);
+  const doomsdayStats = useMemo(() => getStats([...MCU_CONTENT, ...XMEN_CONTENT], viewing), [viewing]);
+  const visibleItems = items.filter((item) => {
+    if (requirementFilter === "doomsday") return item.required && item.universe !== "street";
+    if (requirementFilter === "optional") return !item.required;
+    return true;
+  }).filter((item) => {
+    if (formatFilter !== "all") return item.kind === formatFilter;
+    return true;
+  }).filter((item) => {
+    if (progressFilter === "unwatched") return isOutstanding(item, viewing);
+    if (progressFilter === "skipped") return isSkipped(item, viewing);
+    return true;
+  }).filter((item) => item.title.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()));
+  const nextRequired = items.find((item) => item.required && isOutstanding(item, viewing));
+  const nextUnlocked = items.find((item) => item.required && isOutstanding(item, viewing) && visibleLock(item, viewing, now) === null);
+  const nextByUniverse = useMemo<Partial<Record<Universe, ContentItem>>>(() => ({
+    mcu: MCU_CONTENT.find((candidate) => candidate.required && isOutstanding(candidate, viewing)),
+    xmen: XMEN_CONTENT.find((candidate) => candidate.required && isOutstanding(candidate, viewing)),
+    street: STREET_CONTENT.find((candidate) => candidate.required && isOutstanding(candidate, viewing)),
+  }), [viewing]);
+  // Started and still to do: a skipped series leaves the list even if it is partly watched.
+  const inProgressSeries = useMemo(() => CONTENT.filter((candidate) => (
+    candidate.kind === "series" && isOutstanding(candidate, viewing) && watchedUnitCount(candidate, viewing) > 0
+  )).slice(0, 6), [viewing]);
+
+  function pushDelightToast(toast: DelightToastInput, ttlMs = 5600) {
+    delightIdRef.current += 1;
+    const id = delightIdRef.current;
+    // One toast per kind: rapid marking replaces instead of stacking.
+    setDelightToasts((current) => [...current.filter((existing) => existing.kind !== toast.kind), { ...toast, id }]);
+    window.setTimeout(() => dismissDelightToast(id), ttlMs);
+  }
+
+  function dismissDelightToast(id: number) {
+    setDelightToasts((current) => current.filter((toast) => toast.id !== id));
+  }
+
+  /**
+   * Applies a progress action on screen at once; the store saves it in the background. Toasts come
+   * from the before and after indexes `dispatch` captured, so they see the change. Nothing here
+   * waits for the server. With `quiet`, a refusal is only returned (the caller shows it).
+   */
+  function runAction(action: Action, confirmCleared?: readonly string[], options: { quiet?: boolean } = {}): DispatchResult {
+    // The skips on screen before the action: an Undo can then restore a skip the action ends.
+    const previousSkips = store.getSnapshot().state.skips;
+    const result = store.dispatch(action, { confirmCleared });
+    if (!result.ok) {
+      if (options.quiet) return result;
+      // The un-watch would now clear more than the dialog showed: ask again with the fresh list.
+      const item = action.type === "unwatch" ? CONTENT_BY_ID.get(action.contentId) : undefined;
+      if (result.failure.code === "confirm-required" && action.type === "unwatch" && item) {
+        requestUnwatch(item, action.episode, undefined, action.restoreSkip);
+      } else {
+        showNotice(result.failure.message);
+      }
+      return result;
+    }
+    if (!result.changed) return result;
+    const at = Date.now();
+    // An "unlocked" toast whose title is locked again (after an Undo, say) would mislead.
+    setDelightToasts((current) =>
+      current.filter((toast) => toast.kind !== "unlock" || (isOutstanding(toast.item, result.after) && lockReason(toast.item, result.after, at) === null)),
+    );
+    const toasts = actionToasts(action, result.before, result.after, at, previousSkips);
+    // The toast with Undo goes last: phones show only the newest two, and Undo must stay reachable.
+    const hasUndo = (toast: ToastSpec) => toast.kind === "checkpoint" && Boolean(toast.undo);
+    for (const toast of [...toasts.filter((toast) => !hasUndo(toast)), ...toasts.filter(hasUndo)]) pushDelightToast(toast, toastLifetime(toast));
+    return result;
+  }
+
+  /**
+   * Un-watches one unit, asking first only when later episodes or other titles would go with it,
+   * and listing exactly those. `serverCleared` is the server's list when it asked again
+   * (another device added progress this one had not seen). `restoreSkip` makes it the Undo of a
+   * watch that ended a skip: the skip comes back, so later titles keep their progress.
+   */
+  function requestUnwatch(item: ContentItem, episode: number, serverCleared?: readonly string[], restoreSkip?: SkipReason, expectedLater: readonly number[] = []) {
+    const shown = store.getSnapshot();
+    if (!shown.index.watched.has(progressKey(item.id, episode))) return;
+    const impact = unwatchImpact(shown.state, item.id, episode, new Date(), restoreSkip);
+    if (!impact) return;
+    const cleared = [...impact.cleared];
+    for (const id of serverCleared ?? []) {
+      const title = CONTENT_BY_ID.get(id);
+      if (title && !cleared.some((entry) => entry.item.id === id)) cleared.push({ item: title, units: 0 });
+    }
+    // The Undo of "Mark all N remaining" removes the episodes it added: no need to ask about those.
+    const unexpectedLater = impact.laterEpisodes.filter((later) => !expectedLater.includes(later));
+    if (serverCleared?.length || needsConfirmation({ laterEpisodes: unexpectedLater, cleared: impact.cleared })) {
+      setPendingUnwatch({ item, episode, laterEpisodes: impact.laterEpisodes, cleared, serverAsked: Boolean(serverCleared?.length), restoreSkip });
+      return;
+    }
+    runAction(unwatchAction(item, episode, restoreSkip));
+  }
+
+  function toggle(item: ContentItem, episode: number, value: boolean) {
+    if (value) runAction({ type: "watch", contentId: item.id, episode });
+    else requestUnwatch(item, episode);
+  }
+
+  function confirmUnwatch() {
+    if (!pendingUnwatch) return;
+    const { item, episode, cleared, restoreSkip } = pendingUnwatch;
+    setPendingUnwatch(null);
+    runAction(unwatchAction(item, episode, restoreSkip), cleared.map((entry) => entry.item.id));
+  }
+
+  /** The toast's Undo: the matching un-watch (restoring a skip the watch ended), through the same confirmation as any other. */
+  function undoCheckpoint(target: UndoTarget) {
+    const item = CONTENT_BY_ID.get(target.contentId);
+    if (item) requestUnwatch(item, target.episode, undefined, target.restoreSkip, target.addedEpisodes);
+  }
+
+  /** Skipping always asks first: the dialog says what the skip opens and that it is not "watched". */
+  function requestSkip(item: ContentItem) {
+    setPendingSkip(item);
+  }
+
+  function confirmSkip() {
+    const item = pendingSkip;
+    setPendingSkip(null);
+    if (item) runAction({ type: "skip", contentId: item.id });
+  }
+
+  /** Un-skipping clears nothing, so it needs no question; the rules refuse it while later watched titles rely on the skip. */
+  function unskip(item: ContentItem) {
+    runAction({ type: "unskip", contentId: item.id });
+  }
+
+  /** Every remaining episode of a series at once (the drawer's "Mark all N remaining"). */
+  function watchAll(item: ContentItem) {
+    runAction({ type: "watchAll", contentId: item.id });
+  }
+
+  /** Opens the catch-up wizard (2.3), fresh or from where it was left. */
+  function openCatchUp(draft: CatchUpDraft = EMPTY_CATCH_UP, failure: CatchUpFailure | null = null) {
+    setCatchUp({ draft, failure });
+  }
+
+  /**
+   * The wizard's one bulk action. It is closed over every prerequisite, so the rules accept it; if
+   * they still refuse it here, the wizard stays open and shows why. Applied, it closes, and it comes
+   * back at Review if the server refuses the action later (see `onSyncEvent`).
+   */
+  function confirmCatchUp(action: Action, draft: CatchUpDraft): CatchUpFailure | null {
+    const result = runAction(action, undefined, { quiet: true });
+    if (!result.ok) {
+      const { code, message, contentId, missingId } = result.failure;
+      return { code, message, contentId, missingId };
+    }
+    lastCatchUpRef.current = { action, draft };
+    setCatchUp(null);
+    return null;
+  }
+
+  /** "How it works": the lore guide, then back to the wizard where it was left. */
+  function catchUpHowItWorks(draft: CatchUpDraft) {
+    catchUpAfterLoreRef.current = draft;
+    setCatchUp(null);
+    setLoreOpen(true);
+  }
+
+  function closeLore() {
+    setLoreOpen(false);
+    const draft = catchUpAfterLoreRef.current;
+    if (draft) {
+      catchUpAfterLoreRef.current = null;
+      openCatchUp(draft);
+    }
+  }
+
+  /** What the background sync has to tell the user: a refusal, a fresh confirmation, or a lost session. */
+  const onSyncEvent = useEffectEvent((event: SyncEvent) => {
+    // The celebration toasts may describe a change that was not saved after all.
+    setDelightToasts([]);
+    if (event.type === "rejected") {
+      showNotice(rejectionNotice(event.rejected, event.removed), 9000);
+      // A catch-up the server refused: back to its Review step, with the reason and a way to fix it.
+      const sent = lastCatchUpRef.current;
+      const lost = sent ? [event.rejected, ...event.removed].find((dropped) => dropped.entry.action === sent.action) : undefined;
+      if (sent && lost) {
+        lastCatchUpRef.current = null;
+        setSelected(null);
+        setPendingUnwatch(null);
+        setPendingSkip(null);
+        setAccountOpen(false);
+        openCatchUp({ ...sent.draft, step: "review" }, lost.failure);
+      }
+    } else if (event.type === "confirm-required") {
+      if (event.removed.length) showNotice(removedNotice(event.removed), 9000);
+      const { action } = event.entry;
+      const item = action.type === "unwatch" ? CONTENT_BY_ID.get(action.contentId) : undefined;
+      if (action.type === "unwatch" && item) requestUnwatch(item, action.episode, event.cleared, action.restoreSkip);
+    } else {
+      setSelected(null);
+      setAccountOpen(false);
+      setPendingUnwatch(null);
+      setPendingSkip(null);
+      setCatchUp(null);
+      setUser(null);
+      setSignedOutNotice(
+        event.lost
+          ? `You were signed out, so ${event.lost} change${event.lost === 1 ? " was" : "s were"} not saved. Sign in to continue.`
+          : "You were signed out. Sign in to continue.",
+      );
+    }
+  });
+  useEffect(() => store.onEvent((event) => onSyncEvent(event)), [store]);
+
+  /** The account panel signed this device out (sign out everywhere, or the account was deleted). */
+  function handleSignedOutByPanel(message: string) {
+    setAccountOpen(false);
+    setSelected(null);
+    setUser(null);
+    store.reset(EMPTY_STATE);
+    setSignedOutNotice(message);
+  }
+
+  async function logout() {
+    // Queued changes would be lost with the session: let them reach the server first.
+    if (!(await store.whenIdle(4000))) {
+      showNotice("Some changes are not saved yet. Try again once you are back online.", 6000);
+      return;
+    }
+    try {
+      const response = await request("/api/auth/logout", { method: "POST" });
+      if (!response.ok) throw new Error("Logout failed");
+      setUser(null);
+      store.reset(EMPTY_STATE);
+    } catch {
+      showNotice("Could not close the local session. Try again.");
+    }
+  }
+
+  useEffect(() => {
+    if (!user) return undefined;
+    let observer: IntersectionObserver | null = null;
+    const frame = window.requestAnimationFrame(() => {
+      if (!nextRequired) {
+        setNextCardVisible(true);
+        return;
+      }
+      const target = document.getElementById(`timeline-item-${nextRequired.id}`);
+      if (!target) {
+        setNextCardVisible(true);
+        return;
+      }
+      observer = new IntersectionObserver(([entry]) => setNextCardVisible(entry.isIntersecting), { threshold: 0.15 });
+      observer.observe(target);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [user, nextRequired, universe, requirementFilter, formatFilter, progressFilter, searchQuery]);
+
+  const selectUniverse = useCallback((nextUniverse: Universe) => {
+    setUniverse(nextUniverse);
+    setRequirementFilter("all");
+    setFormatFilter("all");
+    setProgressFilter("all");
+    setSearchQuery("");
+  }, []);
+
+  function openArchiveItem(item: ContentItem) {
+    selectUniverse(item.universe);
+    setSelected(item);
+  }
+
+  useEffect(() => {
+    function isTypingTarget(target: EventTarget | null) {
+      if (!(target instanceof HTMLElement)) return false;
+      if (target.isContentEditable) return true;
+      return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT";
+    }
+
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      const anotherDialogOpen = Boolean(selected || loreOpen || pendingUnwatch || pendingSkip || accountOpen || catchUp);
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (anotherDialogOpen) return;
+        setPaletteOpen((current) => !current);
+        return;
+      }
+      if (paletteOpen || anotherDialogOpen) return;
+      if (isTypingTarget(event.target)) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      if (event.key === "/") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (event.key === "1") {
+        selectUniverse("mcu");
+      } else if (event.key === "2") {
+        selectUniverse("xmen");
+      } else if (event.key === "3") {
+        selectUniverse("street");
+      } else if (event.key.toLowerCase() === "n") {
+        if (nextRequired) setSelected(nextRequired);
+      } else if (event.key.toLowerCase() === "l") {
+        setLoreOpen(true);
+      } else if (event.key === "?") {
+        setPaletteOpen(true);
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [paletteOpen, selected, loreOpen, pendingUnwatch, pendingSkip, accountOpen, catchUp, nextRequired, selectUniverse]);
+
+  if (loading) return <LoadingScreen />;
+  if (loadError) return <main className="loading-screen error-screen"><Zap size={34} /><p className="eyebrow">ARCHIVE LINK INTERRUPTED</p><h1>{loadError}</h1><button className="primary-action" onClick={loadProgress}>Retry connection <ArrowRight size={17} /></button></main>;
+  if (!user) return <AuthScreen key={signedOutNotice} onAuthenticated={handleAuthenticated} request={request} initialNotice={signedOutNotice} />;
+
+  const activeHero = nextUnlocked ?? nextRequired ?? items.at(-1)!;
+  const doomsdayComplete = doomsdayStats.complete;
+  const daysUntilDoomsday = Math.max(0, Math.ceil(((hydrated ? DOOMSDAY : DOOMSDAY_UTC).getTime() - now) / 86400000));
+  const nextRequiredLock = nextRequired ? visibleLock(nextRequired, viewing, now) : null;
+  const offline = progress.status === "offline";
+  // "idle" once every change is saved; the browser tests wait for it before reloading.
+  const syncState = offline ? "offline" : progress.outbox.length ? "saving" : "idle";
+  // Nothing watched or skipped yet: the archive offers the catch-up wizard (2.3).
+  const noProgress = viewing.watched.size === 0 && viewing.skipped.size === 0;
+
+  return (
+    <main className="app-shell" data-universe={universe} data-sync={syncState}>
+      <div className="ambient-grid" />
+      <Topbar
+        username={user.username}
+        hasRecoveryCode={hasRecoveryCode}
+        offline={offline}
+        onOpenLore={() => setLoreOpen(true)}
+        onOpenAccount={() => setAccountOpen(true)}
+        onOpenSearch={() => setPaletteOpen(true)}
+        onLogout={logout}
+      />
+
+      <section className="mission-stage">
+        <div className="mission-stage-backdrop"><Image src={backdropUrl(activeHero)} alt="" fill priority sizes="100vw" /><div /></div>
+        <section className="mission-hero">
+        <div className="hero-content">
+          <div className="hero-copy">
+            <p className="eyebrow"><span className="pulse-dot" /> ACTIVE MISSION // {universe === "mcu" ? "EARTH-616" : universe === "xmen" ? "LEGACY MUTANT" : "STREET-LEVEL"}</p>
+            <h1>Road to <em>Doomsday</em></h1>
+            <p>{universe === "xmen" ? "Follow the mutant release order; Deadpool and Deadpool 2 use focused exceptions, and both Deadpool 2 and Deadpool & Wolverine are required for Doomsday." : universe === "street" ? "Follow each hero's seasons in order and meet the explicit crossover gates; unrelated New York stories can be watched independently." : "Complete every required transmission in release order. The timeline will protect you from what comes next."}</p>
+          </div>
+          <DoomsdayCountdown />
+        </div>
+        </section>
+
+        <section className="dashboard-content dashboard-summary">
+        <GlobalStatusRow doomsdayStats={doomsdayStats} doomsdayComplete={doomsdayComplete} daysUntilDoomsday={daysUntilDoomsday} />
+
+        <UniverseSwitch universe={universe} onSelect={selectUniverse} />
+
+        <LocalStatusRow trackStats={trackStats} universe={universe} />
+
+        <NextOperationPanel
+          nextRequired={nextRequired}
+          nextRequiredLock={nextRequiredLock}
+          universe={universe}
+          doomsdayComplete={doomsdayComplete}
+          onOpen={(item) => setSelected(item)}
+        />
+        <MultiverseShelf nextByUniverse={nextByUniverse} inProgressSeries={inProgressSeries} viewing={viewing} now={now} onOpenItem={openArchiveItem} />
+        </section>
+      </section>
+
+      <section className="dashboard-content archive-content">
+        {noProgress && (
+          <section className="catchup-prompt" aria-label="Catch up">
+            <ListChecks size={22} />
+            <div>
+              <strong>Already watched some of these?</strong>
+              <p>Pick the latest title you have seen in each timeline and mark everything up to it in one go.</p>
+            </div>
+            <button type="button" className="primary-action" onClick={() => openCatchUp()}>Catch up <ArrowRight size={16} /></button>
+          </section>
+        )}
+        <ArchiveToolbar
+          universe={universe}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          searchInputRef={searchInputRef}
+          requirementFilter={requirementFilter}
+          setRequirementFilter={setRequirementFilter}
+          formatFilter={formatFilter}
+          setFormatFilter={setFormatFilter}
+          progressFilter={progressFilter}
+          setProgressFilter={setProgressFilter}
+        />
+
+        <section id="timeline-panel" role="tabpanel" aria-labelledby={`${universe}-tab`} className="timeline-grid">
+          {visibleItems.map((item, visibleIndex) => (
+            <Fragment key={item.id}>
+              {(visibleIndex === 0 || visibleItems[visibleIndex - 1].phase !== item.phase) && <div className="era-heading"><span>{item.phase}</span><i /></div>}
+              <TimelineCard
+                item={item}
+                index={itemIndexById.get(item.id) ?? 0}
+                viewing={viewing}
+                now={now}
+                outOfOrder={outOfOrder.has(item.id)}
+                saving={isTitlePending(progress.pending, item)}
+                onOpen={() => setSelected(item)}
+                onOpenPrerequisite={openArchiveItem}
+                onToggle={toggle}
+                onSkip={requestSkip}
+                onUnskip={unskip}
+                watchUrl={watchCatalogue.links.get(normalizeWatchTitle(item.title))}
+                watchLinksLoaded={watchCatalogue.loaded}
+              />
+            </Fragment>
+          ))}
+          {!visibleItems.length && <div className="empty-state"><Search size={28} /><h3>No transmissions found</h3><p>Try another title or clear the active filters.</p><button onClick={() => { setSearchQuery(""); setRequirementFilter("all"); setFormatFilter("all"); setProgressFilter("all"); }}>Reset archive view</button></div>}
+        </section>
+      </section>
+
+      <footer><div className="brand-lockup compact"><div className="brand-mark"><span>D</span></div><div><strong>DOOM FLIX</strong><small>WATCH PROTOCOL</small></div></div><p>Personal viewing archive • Release-order spoiler protection active • Developed by Abdul Rehman Shahid</p><span><Database size={14} /> {CONTENT.length} transmissions indexed</span></footer>
+
+      {selected && <DetailDrawer key={selected.id} item={selected} viewing={viewing} now={now} outOfOrder={outOfOrder.has(selected.id)} pending={progress.pending} onClose={() => setSelected(null)} onOpenPrerequisite={openArchiveItem} onToggle={toggle} onWatchAll={watchAll} onSkip={requestSkip} onUnskip={unskip} watchUrl={watchCatalogue.links.get(normalizeWatchTitle(selected.title))} watchLinksLoaded={watchCatalogue.loaded} />}
+      {loreOpen && (
+        <LoreExperience
+          viewing={viewing}
+          doomsdayPercent={doomsdayStats.percent}
+          remainingSeconds={doomsdayStats.remainingRuntime}
+          daysLeft={daysUntilDoomsday}
+          nextUp={nextRequired}
+          onOpenItem={openArchiveItem}
+          onExit={closeLore}
+        />
+      )}
+      {catchUp && (
+        <CatchUpWizard
+          state={viewingState}
+          now={now}
+          initial={catchUp.draft}
+          failure={catchUp.failure}
+          onClose={() => setCatchUp(null)}
+          onHowItWorks={catchUpHowItWorks}
+          onConfirm={confirmCatchUp}
+        />
+      )}
+      {paletteOpen && (
+        <CommandPalette
+          onClose={() => setPaletteOpen(false)}
+          viewing={viewing}
+          now={now}
+          onOpenItem={openArchiveItem}
+          onSelectUniverse={selectUniverse}
+          onOpenLore={() => setLoreOpen(true)}
+        />
+      )}
+      {pendingUnwatch && <UnwatchConfirmation pending={pendingUnwatch} onCancel={() => setPendingUnwatch(null)} onConfirm={confirmUnwatch} />}
+      {pendingSkip && (
+        <SkipConfirmation
+          item={pendingSkip}
+          impact={skipImpact(viewingState, pendingSkip.id, new Date(now))}
+          recap={recapOf(pendingSkip.id)}
+          onCancel={() => setPendingSkip(null)}
+          onConfirm={confirmSkip}
+        />
+      )}
+      {accountOpen && (
+        <AccountPanel
+          username={user.username}
+          databaseMode={databaseMode}
+          hasRecoveryCode={hasRecoveryCode}
+          request={request}
+          onClose={() => setAccountOpen(false)}
+          onRecoveryCodeChanged={() => setHasRecoveryCode(true)}
+          onSignedOut={handleSignedOutByPanel}
+          onCatchUp={() => {
+            setAccountOpen(false);
+            openCatchUp();
+          }}
+        />
+      )}
+      {notice && <div className="toast" role="status" aria-live="polite"><Zap size={16} /> {notice}</div>}
+      <ToastStack toasts={delightToasts} onDismiss={dismissDelightToast} onOpenItem={openArchiveItem} onUndo={undoCheckpoint} />
+      {nextRequired && !nextCardVisible && !selected && !loreOpen && !paletteOpen && !accountOpen && (
+        <button
+          className="jump-pill"
+          onClick={() => {
+            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const phoneLayout = window.matchMedia("(max-width: 580px)").matches;
+            document.getElementById(`timeline-item-${nextRequired.id}`)?.scrollIntoView({
+              behavior: reduceMotion ? "auto" : "smooth",
+              block: phoneLayout ? "start" : "center",
+            });
+          }}
+        >
+          <ArrowDown size={14} /> Next: <span>{nextRequired.title}</span>
+        </button>
+      )}
+    </main>
+  );
+}

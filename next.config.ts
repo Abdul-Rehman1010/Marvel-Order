@@ -7,7 +7,8 @@ const isProduction = process.env.NODE_ENV === "production";
  * Content Security Policy without nonces (node_modules/next/dist/docs/01-app/02-guides/
  * content-security-policy.md, "Without Nonces"), extended as NEXT_LEVEL_PLAN.md package 1.4 asks.
  * Everything the app loads comes from its own origin: fonts are self-hosted by `next/font`,
- * posters are in `public/`, and the only data request is to `/api/*` and `/watch-links.csv`.
+ * posters are in `public/`, and the only data requests are to `/api/*` (since 2.4 step C the server
+ * reads `public/watch-links.csv` itself).
  * `'unsafe-eval'` is needed by the dev server only.
  */
 const contentSecurityPolicy = [
@@ -38,6 +39,13 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The page reads public/watch-links.csv from disk while rendering (src/lib/first-screen.ts, 2.4
+  // step C). Files in public/ are served by the CDN and are not always copied next to the server
+  // code, so name it here (node_modules/next/dist/docs/01-app/03-api-reference/05-config/
+  // 01-next-config-js/output.md, "outputFileTracingIncludes").
+  outputFileTracingIncludes: {
+    "/": ["./public/watch-links.csv"],
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

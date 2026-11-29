@@ -1,0 +1,109 @@
+/* Dashboard: universe switch, status panels, pace planner, next checkpoint, multiverse shelf. Split from globals.css (package 2.4); the rules are unchanged and keep their order. */
+.dashboard-content { width: min(1400px, calc(100% - 48px)); margin: 0 auto; padding: 26px 0 64px; position: relative; z-index: 2; }
+.dashboard-summary { padding-bottom: 34px; }
+.archive-content { padding-top: 0; }
+.archive-content .archive-heading { margin-top: 30px; }
+.universe-switch { margin-top: 14px; position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 5px; border: 1px solid var(--border); border-radius: 15px; background: var(--base); overflow: hidden; }
+.universe-switch > button { min-height: 66px; position: relative; z-index: 2; padding: 8px 18px; display: flex; align-items: center; justify-content: center; gap: 13px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); cursor: pointer; transition: color .2s ease; }
+.universe-switch > button:hover, .universe-switch > button.active { color: var(--text); }
+.universe-switch > button div { display: grid; text-align: left; }
+.mobile-tab-label { display: none; }
+.universe-switch strong { font: 700 13px/1.2 var(--display); }
+.universe-switch small { margin-top: 5px; font-size: 11px; color: var(--muted); letter-spacing: .04em; }
+.marvel-word, .x-word, .street-word { min-width: 43px; height: 27px; display: grid; place-items: center; color: #061008; background: var(--mcu); border-radius: 5px; font: 800 10px/1 var(--display); }
+.x-word { min-width: 29px; color: #161107; background: var(--xmen); font-size: 21px; }
+.street-word { color: #19080b; background: var(--street); }
+.switch-track { width: calc((100% - 10px) / 3); height: calc(100% - 10px); position: absolute; left: 5px; top: 5px; border: 1px solid rgb(70 224 124 / 40%); border-radius: 11px; background: linear-gradient(135deg, rgb(70 224 124 / 13%), rgb(168 255 96 / 8%)); transition: transform .28s ease, border-color .28s ease; }
+.switch-track.xmen { transform: translateX(100%); border-color: rgb(244 191 105 / 42%); background: rgb(244 191 105 / 9%); }
+.switch-track.street { transform: translateX(200%); border-color: rgb(241 140 156 / 42%); background: rgb(241 140 156 / 9%); }
+
+.progress-overview { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(330px, .75fr); gap: 14px; }
+.status-primary { min-height: 158px; padding: 23px 26px; display: flex; align-items: center; gap: 24px; border-radius: 15px; }
+.doomsday-progress { border-color: rgb(168 255 96 / 48%); background: linear-gradient(125deg, rgb(168 255 96 / 15%), rgb(13 21 16 / 93%) 55%); }
+.progress-reactor { width: 105px; height: 105px; position: relative; flex: 0 0 auto; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--global) 24%, transparent)); }
+.progress-reactor.local { filter: drop-shadow(0 0 16px color-mix(in srgb, var(--accent) 24%, transparent)); }
+.progress-reactor svg { display: block; overflow: visible; }
+.reactor-track { fill: none; stroke: var(--border); stroke-width: 6.5; }
+.reactor-fill { fill: none; stroke-width: 6.5; stroke-linecap: round; transition: stroke-dashoffset 900ms var(--ease-out-expo); }
+.reactor-ticks line { stroke: var(--border); stroke-width: 1.4; transition: stroke var(--dur-med) ease; }
+.reactor-ticks line.lit { stroke: color-mix(in srgb, var(--global) 65%, white); }
+.progress-reactor.local .reactor-ticks line.lit { stroke: color-mix(in srgb, var(--accent) 65%, white); }
+.reactor-readout { position: absolute; inset: 15px; display: grid; place-content: center; text-align: center; border-radius: 50%; background: var(--base); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 4%); }
+.reactor-readout strong { font: 750 25px/1 var(--display); font-variant-numeric: tabular-nums; }
+.status-copy { min-width: 0; flex: 1; }
+.status-label { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.status-label > span, .scope-pill { padding: 4px 8px; border: 1px solid rgb(168 255 96 / 48%); border-radius: 99px; color: var(--global); background: rgb(168 255 96 / 10%); font: 750 10px/1 var(--display); letter-spacing: .08em; }
+.status-copy h2 { margin: 7px 0 4px; font: 680 clamp(20px, 2vw, 27px)/1.15 var(--display); letter-spacing: -.025em; }
+.status-copy > p { margin: 0; color: var(--secondary); font-size: 13px; }
+.checkpoint-counts { margin: 13px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: rgb(5 10 8 / 38%); }
+.checkpoint-counts > div { min-width: 0; padding: 8px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.checkpoint-counts > div + div { border-left: 1px solid var(--border); }
+.checkpoint-counts dt { min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 6px; color: var(--muted); font: 700 10px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; }
+.checkpoint-counts dt svg { flex: 0 0 auto; }
+.checkpoint-counts dt span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.checkpoint-counts dd { flex: 0 0 auto; margin: 0; color: var(--text); font: 750 18px/1 var(--display); font-variant-numeric: tabular-nums; }
+.checkpoint-counts .watched-count dt, .checkpoint-counts .watched-count dd { color: var(--complete); }
+/* Only present when something is skipped: a full-width row under watched / remaining (package 2.2). */
+.checkpoint-counts > .skipped-count { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--border); }
+.checkpoint-counts .skipped-count dt, .checkpoint-counts .skipped-count dd { color: var(--skipped); }
+.metric-card { min-width: 0; padding: 20px; display: flex; align-items: center; gap: 15px; border-radius: 15px; }
+.metric-card > svg { color: var(--muted); flex: 0 0 auto; }
+.metric-card > div { min-width: 0; display: grid; }
+.metric-card small { color: var(--muted); font: 700 12px/1.25 var(--display); letter-spacing: .05em; }
+.metric-card strong { margin-top: 7px; font: 700 clamp(22px, 2.3vw, 32px)/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.metric-card strong span { color: var(--muted); font-size: .58em; }
+.metric-card em { margin-top: 8px; color: var(--muted); font: 650 10px/1.35 var(--display); font-style: normal; letter-spacing: .06em; }
+.doomsday-runtime { position: relative; border-color: rgb(168 255 96 / 44%); overflow: hidden; align-items: flex-start; }
+.doomsday-runtime > div { width: 100%; }
+.doomsday-runtime .scope-pill { width: max-content; margin-bottom: 9px; }
+.pace-planner { margin-top: 12px; padding-top: 11px; border-top: 1px dashed var(--border); }
+.pace-planner-head { display: flex; align-items: center; gap: 7px; color: var(--secondary); font-size: 11.5px; }
+.pace-budget-row { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 6px; }
+.pace-budget-row button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 99px; background: var(--base); color: var(--muted); cursor: pointer; font: 700 11px/1 var(--display); transition: .18s ease; }
+.pace-budget-row button:hover { color: var(--text); }
+.pace-budget-row button.active { border-color: var(--global); background: rgb(168 255 96 / 12%); color: var(--global); }
+.pace-projection { margin: 8px 0 0; font-size: 11.5px; font-weight: 650; }
+.pace-projection.on-track { color: var(--complete); }
+.pace-projection.behind { color: var(--error); }
+.pace-planner.complete { display: flex; align-items: center; gap: 7px; color: var(--complete); font-size: 11.5px; }
+
+.status-deck { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(380px, .95fr) minmax(290px, .75fr); gap: 14px; }
+.track-status { min-height: 145px; }
+.track-status .progress-reactor { width: 90px; height: 90px; }
+.counter-grid { padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); border-radius: 15px; overflow: hidden; }
+.counter-cell { min-width: 0; padding: 15px; display: flex; align-items: center; gap: 10px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.counter-cell:nth-child(2n) { border-right: 0; }
+.counter-cell:nth-child(n+3) { border-bottom: 0; }
+.counter-cell svg { color: var(--muted); flex: 0 0 auto; }
+.counter-cell div { min-width: 0; display: grid; }
+.counter-cell small { color: var(--muted); font: 700 12px/1.2 var(--display); letter-spacing: .03em; }
+.counter-cell strong { margin-top: 5px; font: 700 21px/1 var(--display); }
+.counter-cell strong span { color: var(--muted); font-size: 12px; }
+.local-runtime.mcu { border-color: rgb(70 224 124 / 32%); }
+.local-runtime.xmen { border-color: rgb(244 191 105 / 30%); }
+.local-runtime.street { border-color: rgb(241 140 156 / 30%); }
+
+.next-operation { min-height: 92px; margin-top: 14px; padding: 14px 18px; display: flex; align-items: center; gap: 17px; border-radius: 15px; }
+.operation-art { width: 48px; height: 64px; position: relative; flex: 0 0 auto; overflow: hidden; padding: 0; border: 1px solid var(--border); border-radius: 7px; background: var(--base); cursor: pointer; }
+.operation-art img { object-fit: cover; }
+.operation-signal { width: 48px; height: 48px; display: grid; place-items: center; color: var(--complete); }
+.operation-copy { min-width: 0; flex: 1; }
+.operation-copy h3 { margin: 4px 0 2px; font: 680 18px/1.2 var(--display); }
+.operation-copy > p:last-child { margin: 0; color: var(--secondary); font-size: 13px; }
+.next-operation > button:last-child { min-height: 44px; padding: 11px 14px; display: flex; align-items: center; gap: 7px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); color: var(--secondary); cursor: pointer; font: 700 12px/1 var(--display); letter-spacing: .04em; white-space: nowrap; }
+.next-operation > button:last-child:hover { color: var(--text); border-color: var(--accent); background: var(--hover); }
+
+.multiverse-shelf { margin-top: 16px; }
+.multiverse-shelf .eyebrow { margin-bottom: 9px; }
+.shelf-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.shelf-card { min-width: 225px; flex: 0 0 auto; padding: 8px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--base); color: var(--secondary); cursor: pointer; text-align: left; transition: .18s ease; }
+.shelf-card:hover { border-color: var(--accent); background: var(--hover); color: var(--text); }
+.shelf-poster { width: 36px; height: 52px; position: relative; flex: 0 0 auto; overflow: hidden; border-radius: 5px; background: var(--raised); }
+.shelf-progress-bar { position: absolute; left: 3px; right: 3px; bottom: 3px; height: 3px; border-radius: 99px; background: rgb(0 0 0 / 50%); overflow: hidden; }
+.shelf-progress-bar span { display: block; height: 100%; background: var(--accent-static); }
+.shelf-lock { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(11 14 20 / 55%); color: var(--text); }
+.shelf-copy { min-width: 0; flex: 1; display: grid; }
+.shelf-copy small { color: var(--muted); font: 700 10px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
+.shelf-copy strong { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 650 13px/1.25 var(--display); }
+.shelf-chevron { flex: 0 0 auto; color: var(--muted); }
+.shelf-card:hover .shelf-chevron { color: var(--accent); }

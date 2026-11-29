@@ -99,10 +99,11 @@ src/lib/engine/      graph.ts  state.ts  reducer.ts  stats.ts  release.ts  forma
 src/lib/missions.ts
 src/lib/content.ts   # becomes a re-export barrel so existing imports keep compiling; deleted in 5.5
 src/lib/db.ts  migrations.ts  session.ts  progress-store.ts  rate-limit.ts  http.ts  account.ts
+src/lib/first-screen.ts  session-cookie.ts  use-hydrated.ts   (2.4 step C: what the server reads for the first render)
 src/lib/client/      gateway.ts  use-progress.ts  use-url-state.ts  prefs.ts
-src/components/nexus/  (marvel-nexus.tsx is split into this folder in 2.4)
-src/styles/          tokens.css base.css topbar.css hero.css dashboard.css archive.css drawer.css
-                     overlays.css lore.css auth.css responsive.css   (split of globals.css, 2.4)
+src/components/nexus/  (marvel-nexus.tsx was split into this folder in 2.4 step A; the shell is nexus-app.tsx)
+src/styles/          tokens.css base.css topbar.css carousel.css hero.css dashboard.css archive.css overlays.css drawer.css
+                     toasts.css palette.css footer.css loading.css auth.css responsive.css lore.css   (split of globals.css, 2.4; imported in this order)
 tests/unit  tests/api  tests/e2e
 scripts/             catalogue-check.mjs  sync-tmdb.mjs  (existing: reset-users.mjs, extract-poster-tints.mjs)
 ```
@@ -415,7 +416,7 @@ Titles in `code` are catalogue ids. "Full account" means every released unit wat
 - **Step B, styles.** Split `src/app/globals.css` (one 100 KB file) into `src/styles/*.css` imported from `globals.css` **in the original order** (the responsive overrides must stay last). No selector or value changes.
 - **Step C, server render.** `src/app/page.tsx` becomes an async Server Component: read the session cookie with `await cookies()`, load user and viewing state through a new `getSessionUserByToken(token)` in `src/lib/session.ts` (shared with route handlers), read and parse `public/watch-links.csv` on the server (cache in module scope), pass plain serialisable props (arrays and objects, not `Map`/`Set`) to the client shell. Signed-out visitors get the sign-in screen with no loading flash. After login/signup/logout the client keeps using the gateway (no full reload).
 - Hydration (step C): anything that depends on the current time (countdown digits, days left, release locks, pace) must not differ between server HTML and first client render. Pass a `serverNow` ISO string for the first render and render the ticking countdown only after mount.
-- [ ] Acceptance: screenshots identical after steps A and B; after step C no hydration warnings in the e2e console check, and a signed-in first paint shows the dashboard without the "Calibrating the timeline" screen.
+- [x] Acceptance: screenshots identical after steps A and B; after step C no hydration warnings in the e2e console check, and a signed-in first paint shows the dashboard without the "Calibrating the timeline" screen. *(Steps A and B done 2026-11-29: layout numbers are identical at all three sizes and the compiled CSS is byte-identical. Step C done 2026-11-29: `tests/e2e/server-render.spec.ts` checks the server HTML, a JavaScript-off first paint and a hydration-warning watcher, signed out, signed in and in two far-off time zones, at all three sizes, on the dev server and a production build. See the 2.4 records.)*
 
 #### 2.5 URL state and the Back button
 - Depends on 2.4. Implement `use-url-state.ts` (§4.6) and move `selected`, `loreOpen`, `universe` and the new overlays onto it. Remove `useHistoryClose`.
@@ -456,7 +457,7 @@ Titles in `code` are catalogue ids. "Full account" means every released unit wat
 
 #### 3.1 Mission model and the finale checkpoint
 - `src/lib/missions.ts`: `type Mission = { id; title; shortTitle; finaleContentId; releaseDate; universes: Universe[] }`. `MISSIONS = [doomsday]` (`releaseDate: "2026-12-18"`, `universes: ["mcu","xmen"]`, `finaleContentId: "avengers-doomsday"`). A mission's **readiness set** is every `required` title in its universes released before the mission date, excluding the finale.
-- Replace the three hard-coded dates/labels: `DOOMSDAY` in `marvel-nexus.tsx` (line 76 today), the caption in `src/components/nexus/doom-clock.tsx`, the finale beat in `src/components/nexus/lore-experience.tsx`. Replace `getStats([...MCU_CONTENT, ...XMEN_CONTENT], …)` with `missionStats(mission, index)`.
+- Replace the three hard-coded dates/labels: `DOOMSDAY` in `src/components/nexus/nexus-app.tsx` (it was in `marvel-nexus.tsx` before 2.4), the caption in `src/components/nexus/doom-clock.tsx`, the finale beat in `src/components/nexus/lore-experience.tsx`. Replace `getStats([...MCU_CONTENT, ...XMEN_CONTENT], …)` with `missionStats(mission, index)`.
 - Catalogue: add `avengers-doomsday` (movie, MCU, Phase Six, `2026-12-18`, required, runtime unknown). A movie with unknown runtime is still one tickable unit and shows "TBD". Add a `PosterImage` component that falls back to a generated tinted placeholder (title on the brand gradient) when an image is missing, and add the id to the placeholder allow-list in the catalogue test.
 - After the countdown reaches zero the clock shows "DOOMSDAY IS HERE", the pace planner hides, and when the readiness set is satisfied the billboard's action becomes "Mark Avengers: Doomsday watched", which opens Wrapped (3.5).
 - [ ] Acceptance: unit tests with a fake `now` before, on and after release; readiness numbers unchanged from before the package (47 movies + 56 episodes).
@@ -578,7 +579,7 @@ Work the owner has chosen to do themselves once everything above is complete. **
 Taken out of this plan on 2026-11-15 (it was package 1.1). What it would involve, kept here so nothing is lost:
 
 - **The bug.** In `src/lib/watch-links.ts`, `approvedWatchUrl` has `const approved = hostname;;` (line 67), so every HTTPS host is accepted and `APPROVED_WATCH_HOSTS` is never consulted (ESLint reports it as an unused variable). The real check would be `APPROVED_WATCH_HOSTS.some((host) => hostname === host || hostname.endsWith("." + host))`.
-- **The empty bar.** `WatchSource` in `marvel-nexus.tsx` (about line 368) shows a dashed "Watch link unavailable" bar on every card. It could render nothing while loading or when there is no link, keep the "unlocks after prerequisites" note in the drawer only, and give `.drawer-command-bar` the existing `single` class when no watch control renders. Packages 2.4, 2.6 and 2.7 move and rework this component, so check where it lives by then.
+- **The empty bar.** `WatchSource` in `src/components/nexus/watch-source.tsx` (it was in `marvel-nexus.tsx` before 2.4) shows a dashed "Watch link unavailable" bar on every card. It could render nothing while loading or when there is no link, keep the "unlocks after prerequisites" note in the drawer only, and give `.drawer-command-bar` the existing `single` class when no watch control renders. Packages 2.6 and 2.7 rework this component, so check where it lives by then.
 - **TMDB.** If 5.1 (TMDB sync) is used, add `themoviedb.org` to the approved hosts when the check is enforced.
 - **The CSV.** `public/watch-links.csv` is the owner's own file (header only, uncommitted); leave it as it is.
 - **Tests to write.** Accepts `https://www.disneyplus.com/x`; rejects `https://vidbox.vc/x`, `http://netflix.com/x`, `https://evil-netflix.com/x` and `https://netflix.com.evil.io/x`; a rejected row is reported in `issues`.
@@ -884,7 +885,7 @@ Each package appends here when it is done: what changed, anything that differs f
 - Layout at 1440 / 1366 / 390: first card top 1,325 / 1,325 / 2,184 px (was 1,379 / 1,379 / 2,242); page height 12,585 / 12,607 / 24,024 px; text under 11 px 26 / 26 / 32 nodes (was 29 / 29 / 35); no horizontal overflow. Compare later runs with these numbers.
 - `marvel-vault.db`, `public/watch-links.csv` and `src/lib/watch-links.ts` untouched.
 
-### M2 — Fast start, fast flow (in progress: 2.1, 2.2 and 2.3 done on 2026-11-24)
+### M2 — Fast start, fast flow (in progress: 2.1, 2.2 and 2.3 done on 2026-11-24; 2.4 on 2026-11-29)
 
 **2.1 Client progress store: instant ticks, Undo, accurate confirmations** (Opus, 2026-11-24). The unit tests for the queue were written before the store, as §8 asks when this package runs on Opus.
 
@@ -1120,3 +1121,87 @@ Each package appends here when it is done: what changed, anything that differs f
   - the page footer's styles leaked into the wizard;
   - Next's dev badge covered "How it works" on phones.
 - `marvel-vault.db` is unchanged since 2.1 (102,400 bytes, 2026-11-22 21:31). `public/watch-links.csv` and `src/lib/watch-links.ts` are untouched.
+
+**2.4 steps A and B: split the monolith and the stylesheet** (Sonnet, 2026-11-29). Steps A and B; step C has its own record below.
+
+*Step A: components.* `src/components/marvel-nexus.tsx` (1,609 lines, not the 1,175 the plan quoted) no longer exists. The code was moved by line range, not retyped, so only imports, `export` keywords and prop plumbing are new. `src/app/page.tsx` imports the shell from its new place.
+- New in `src/components/nexus/`:
+  - `nexus-app.tsx`: the shell (state, effects, handlers, the page layout), 718 lines;
+  - `auth-screen.tsx`, `developer-carousel.tsx`, `loading-screen.tsx`, `topbar.tsx`, `universe-switch.tsx`, `archive-toolbar.tsx`, `timeline-card.tsx`, `watch-source.tsx`, `prerequisite-chain.tsx`, `detail-drawer.tsx`, `unwatch-confirmation.tsx`;
+  - `status-panels.tsx`: the two status rows, the "next required checkpoint" panel and the checkpoint counts;
+  - `helpers.ts` (`visibleLock`, `dateLabel`, `unskipBlockedText`, used by more than one component) and `types.ts` (`NexusApiRequest`, `PendingUnwatch`).
+- The parts of the page the shell used to write inline are components with props instead of setters: `Topbar`, `UniverseSwitch` (it owns its tab refs and arrow-key handling), `GlobalStatusRow`, `LocalStatusRow`, `NextOperationPanel`, `ArchiveToolbar`. The rendered markup is the same, so the browser specs' selectors did not change.
+- `DOOMSDAY`, the countdown hook and the toast lifetimes stayed in `nexus-app.tsx`: 2.6 and 3.1 replace the hero and the date.
+- Checked that nothing was lost: every non-blank line of the old file (ignoring indentation) is in the new files, except the lines changed on purpose (the `export` keywords, the handlers that became props, the tab handlers).
+
+*Step B: styles.* `src/app/globals.css` is now `@import "tailwindcss"` plus 16 imports from `src/styles/`, in the original order: `tokens`, `base`, `topbar`, `carousel`, `hero`, `dashboard`, `archive`, `overlays`, `drawer`, `toasts`, `palette`, `footer`, `loading`, `auth`, `responsive`, `lore`.
+- Each file is one contiguous slice of the old file with a one-line comment on top. The order is the cascade, so the files could not be regrouped into the plan's eleven names (the old file interleaves them); five extra names were needed and `lore.css` sits after `responsive.css`, as the lore rules did (gap D9).
+- Proof of "no selector or value changes": the 16 files, joined, equal the old rules exactly (same checksum with blank lines removed), and `npm run build` produces the same CSS files with the same names and hashes as before the split (`35rhzcew2gfai.css`, 112,785 bytes, and `1q0fli1xuqnah.css`). A marker rule added to `footer.css` appeared in the build output, so the build does read the new files; it was removed again.
+
+**Verification after 2.4 steps A and B, 2026-11-29** (scratch databases only):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 312 passed; `npm run build`: OK, after each step.
+- `npx playwright test`: 72 passed after step B (dev server), run with `--timeout=240000` (gap G12).
+- Layout, unchanged from 2.3 at every size:
+
+  | Size | First card top | Page height | Text under 11 px | Horizontal overflow |
+  | --- | --- | --- | --- | --- |
+  | 1440 | 1,325 px | 12,585 px | 26 nodes | none |
+  | 1366 | 1,325 px | 12,607 px | 26 nodes | none |
+  | 390 | 2,184 px | 24,058 px | 32 nodes | none |
+- Screenshots: all 51 images were compared pixel by pixel with a run taken first from the unchanged tree, after step A and again after step B. 22 and 24 images were identical. The rest differ only in places that change by themselves between runs: the operator's name (each run signs up a new test user), the countdown digits, the recovery code, a toast that had or had not yet timed out (`15-drawer-skipped`), and the slow drift of the poster behind the lore guide and dialogs. Looked at: `02-dashboard-top` at 1440 and 390, `03-archive` at 1366, `08-lore-guide`, `11-unwatch-confirmation` and `15-drawer-skipped` before and after.
+- `marvel-vault.db` is unchanged (102,400 bytes, 2026-11-24 11:50). `src/lib/watch-links.ts` is untouched; `public/watch-links.csv` was already modified in the working copy before this package and was not touched by it.
+- Not done on purpose: no commit or push (the split is in the working copy), and the roadmap page is not republished (that is for the end of M2).
+
+**2.4 step C: server-render the first screen** (Opus, 2026-11-29).
+
+*What changed.*
+- **`src/app/page.tsx`** is an async Server Component. It reads the `nexus_session` cookie with `await cookies()` and passes `loadFirstScreen(token)` to the client shell as one `initial` prop. Reading the cookie makes `/` dynamic (`ƒ` in the build output, was `○`; gap A10).
+- **`src/lib/first-screen.ts`** (server-only), `loadFirstScreen(token, now)` returns plain data:
+  - `serverNow`: an ISO string;
+  - `session`: `signed-out`, `signed-in` (user, `ViewingState`, storage mode, recovery-code flag, `renewSession`), or `null` when the database could not be read (the client then loads through `/api/progress`, exactly as before);
+  - `watchLinks`: `public/watch-links.csv` parsed on the server into `[title, url]` pairs. It is cached in module scope and parsed again only when the file's modification time or size changes, so an edit shows without a restart.
+  - With no cookie the database modules are not even imported (they open the database on import): a signed-out visit never touches it.
+- **`src/lib/session.ts`**: `getSessionByToken(token)` (the plan's `getSessionUserByToken`; it returns the whole session, gap D18) is now what `getSession(request)` calls. `sessionRenewalDue(session, now)` is the "last extended more than a day ago" rule, taken out of `extendSession`, which uses it unchanged. The cookie's name moved to `src/lib/session-cookie.ts` and is re-exported.
+- **Session renewal.** A page cannot set cookies, and `GET /api/progress` is what pushes a session back to 400 days. So when `renewSession` is true the client calls it once after load and ignores the answer (gap C24). The 400-day promise of 1.4 holds.
+- **`next.config.ts`**: `outputFileTracingIncludes` names `public/watch-links.csv` for `/`, so the file is deployed next to the function (the local build's trace has it). The CSP comment no longer says the browser fetches the CSV.
+
+*The client shell* (`nexus-app.tsx`) starts from `initial`: user, progress, storage mode, recovery-code flag and watch links are its first state, so there is no loading screen and no CSV fetch. Login, sign-up and logout still go through the gateway with no reload, and after sign-in the loading screen still shows briefly while progress loads.
+- `useProgress(gateway, initialState)` and `createProgressStore(gateway, { initialState })` start from the rendered state instead of empty.
+
+*Hydration.* Everything on the first screen that depends on the clock or the time zone renders the same on the server and in the first client render, then switches to the browser's own values:
+- **`useHydrated()`** (`src/lib/use-hydrated.ts`) is false on the server and during hydration, true afterwards.
+- **The release-lock clock** is `serverNow` until hydration, then the browser's clock (refreshed each minute as before). Release dates were already compared in UTC.
+- **"Days left"** counts to midnight UTC on 18 December until hydration, then to the viewer's local midnight (the old behaviour), so for viewers far from UTC it can move by one as the page loads (gap C23).
+- **The ticking countdown** renders only after hydration. `DoomClock` takes `null` and shows "--" digits until then.
+- The pace planner, reduced-motion hook and catalogue dates were already hydration-safe.
+
+*Tests.*
+- `tests/api/first-screen.test.ts` (6):
+  - no cookie;
+  - an unknown or signed-out token;
+  - a signed-in visitor gets their user, rows and flags, never the token;
+  - renewal is asked for when due;
+  - the result survives a JSON round trip unchanged (plain data);
+  - a database failure gives `session: null` instead of an error page.
+- `tests/unit/progress-client.test.ts` (+2): the store starts from a given state and builds on it without loading; it starts empty otherwise.
+- `tests/e2e/server-render.spec.ts` (3 tests × 3 sizes):
+  - Signed out: the HTML is the sign-in screen and the page hydrates cleanly.
+  - Signed in, server HTML and JavaScript-off page: the dashboard with Iron Man watched and no loading text.
+  - Signed in, JavaScript on: the loading screen never appears (a `MutationObserver` watches for its text), hydration is clean, the countdown starts, and a tick saves.
+  - Time zones: viewers in UTC+14 and UTC−11 also hydrate cleanly.
+- `watchHydrationErrors(page)` in `tests/e2e/helpers.ts` catches development and production (minified #418–#425) hydration reports. It was proved by adding a deliberate server/client text difference: the signed-in test failed with "Hydration failed because the server rendered text didn't match the client", and passed again once it was removed.
+- The new spec waits for React's fiber key on `<main>` rather than for network idle: one production-build run left a script request unanswered, and the phone test waited four minutes for an idle that never came.
+- **`tests/e2e/fixtures.ts`** (every spec now imports `test` and `expect` from it): the page's `goto` and `reload` also wait for hydration. Since the server sends the finished screen, buttons are visible before React has taken over, and a click in that moment does nothing. The first full run after step C passed partly by timing, and its `02-dashboard-top` shot caught the countdown's "--" placeholder (gap G13).
+
+**Verification after 2.4 step C, 2026-11-29** (scratch databases only: `.tmp/build.db` for the build, `.tmp/e2e.db` for the browser tests):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 320 passed (312 + 8 new); `npm run build`: OK, with `/` now `ƒ`.
+- `npx playwright test --timeout=240000` (gap G12): 81 passed on the dev server (72 + 9 new), with the fixture.
+- The same 81 passed on a production build (`next build`, then `next start -p 3210` through a temporary config in `.tmp/`, deleted afterwards), where hydration errors are minified; the layout numbers there are the same.
+- Layout, unchanged at every size: first card top 1,325 / 1,325 / 2,184 px; page height 12,585 / 12,607 / 24,058 px; text under 11 px 26 / 26 / 32 nodes; no horizontal overflow.
+- Screenshots: all 51 compared pixel by pixel with the run after step B. 21 are identical. The rest differ only by:
+  - the usual noise: operator name, countdown digits, recovery code, and the phone lore guide and command palette, which differ between any two runs;
+  - toast timing: the celebration toasts from shot 12's tick are still behind the dimmed backdrop in shots 13, 16 and 17 (and 15 on the phone). The run is faster now (6 minutes, was about 10), so they have not timed out yet.
+  - `04-drawer-movie` on the phone: the poster is scaled slightly differently and the shot looks the same.
+  - Looked at: `02-dashboard-top` at 1440, `13-skip-confirmation` at 1440 and 390, `16-catch-up-pick` at 1440 and `04-drawer-movie` at 390, against the step-B shots.
+- `marvel-vault.db` is unchanged (102,400 bytes, 2026-11-24 11:50). `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched; the server only reads the CSV.
+- Not done on purpose: no commit or push, and the roadmap page is not republished (end of M2).

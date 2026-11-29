@@ -1,4 +1,5 @@
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import type { Page, TestInfo } from "@playwright/test";
 
 import { CONTENT } from "../../src/lib/catalogue";
 import { markWatchedViaApi, signUpViaApi, uniqueUsername, useOwnClientIp, watchCspViolations } from "./helpers";

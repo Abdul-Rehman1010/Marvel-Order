@@ -186,6 +186,40 @@ describe("outbox (pure)", () => {
 });
 
 describe("progress store", () => {
+  it("starts from the state the server rendered the page with (2.4 step C), without loading it again", async () => {
+    const rendered = apply(EMPTY_STATE, watch("iron-man")).state;
+    const server = new FakeServer(rendered);
+    let loads = 0;
+    const gateway: ProgressGateway = {
+      async load() {
+        loads += 1;
+        return server.load();
+      },
+      async send(action, confirmCleared) {
+        return server.handle(action, confirmCleared);
+      },
+    };
+    const store = createProgressStore(gateway, { clock: () => NOW, initialState: rendered });
+
+    const first = store.getSnapshot();
+    expect(first.confirmed).toBe(rendered);
+    expect(keysOf(first.state)).toEqual(["iron-man:-1"]);
+    expect(first.index.watched.has("iron-man:-1")).toBe(true);
+    expect(first.outbox).toEqual([]);
+    expect(first.status).toBe("online");
+
+    // Changes build on it and reach the server as usual.
+    expect(store.dispatch(watch("incredible-hulk")).ok).toBe(true);
+    await until(() => store.getSnapshot().outbox.length === 0, "the queue to drain");
+    expect(keysOf(store.getSnapshot().confirmed)).toEqual(["incredible-hulk:-1", "iron-man:-1"]);
+    expect(loads).toBe(0);
+  });
+
+  it("starts empty when no initial state is given", () => {
+    const store = createProgressStore({ load: async () => ({ kind: "signed-out" }), send: async () => ({ kind: "unavailable" }) });
+    expect(store.getSnapshot().confirmed).toEqual(EMPTY_STATE);
+  });
+
   it("shows a tick at once, before the server answers, and marks it as saving", async () => {
     const held = gate();
     const { store } = setup(EMPTY_STATE, async (server, action, confirmCleared) => {

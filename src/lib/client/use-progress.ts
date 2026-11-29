@@ -90,11 +90,12 @@ function makeSnapshot(confirmed: ViewingState, outbox: readonly OutboxEntry[], s
 const changesSomething = (outcome: ActionSuccess) =>
   outcome.addedRows.length + outcome.removedKeys.length + outcome.addedSkips.length + outcome.removedSkips.length > 0;
 
-export function createProgressStore(gateway: ProgressGateway, options: { clock?: () => Date } = {}) {
+/** `initialState`: the state the server rendered the page with (2.4 step C); empty when not given. */
+export function createProgressStore(gateway: ProgressGateway, options: { clock?: () => Date; initialState?: ViewingState } = {}) {
   const clock = options.clock ?? (() => new Date());
   const listeners = new Set<() => void>();
   const eventListeners = new Set<(event: SyncEvent) => void>();
-  let snapshot = makeSnapshot(EMPTY_STATE, [], "online");
+  let snapshot = makeSnapshot(options.initialState ?? EMPTY_STATE, [], "online");
   let nextId = 1;
   /** Bumped by `reset` and sign-out, so a reply that arrives later for the old session is ignored. */
   let generation = 0;
@@ -282,10 +283,11 @@ export function createProgressStore(gateway: ProgressGateway, options: { clock?:
 /**
  * The progress store for the mounted app, plus the browser wiring: try again at once when the
  * connection or the tab comes back, and warn before the tab is closed or reloaded while changes
- * are still waiting to be saved. The gateway is fixed for the component's lifetime.
+ * are still waiting to be saved. The gateway and `initialState` are fixed for the component's lifetime.
+ * `initialState` is also what the server renders, so the first client render matches its HTML.
  */
-export function useProgress(gateway: ProgressGateway) {
-  const [store] = useState(() => createProgressStore(gateway));
+export function useProgress(gateway: ProgressGateway, initialState?: ViewingState) {
+  const [store] = useState(() => createProgressStore(gateway, { initialState }));
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 
   useEffect(() => {
