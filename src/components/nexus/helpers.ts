@@ -1,5 +1,5 @@
 import type { ContentItem } from "@/lib/content";
-import { lockReason, type ViewingIndex } from "@/lib/engine/state";
+import { lockReason, progressKey, type ViewingIndex } from "@/lib/engine/state";
 
 /**
  * The lock the cards and drawer show: an unfinished prerequisite or a release date still ahead.
@@ -25,4 +25,12 @@ export function unskipBlockedText(blockers: readonly ContentItem[]) {
   const first = blockers[0]?.title ?? "a later title";
   const watched = blockers.length > 1 ? `${first} and ${blockers.length - 1} more titles that need it` : `${first}, which needs it`;
   return `Can't un-skip: you watched ${watched}. Mark it watched instead.`;
+}
+
+/** The episode a series can mark straight away: the first unwatched one whose previous episode is watched. */
+export function nextEpisodeOf(item: ContentItem, viewing: ViewingIndex) {
+  return (item.episodes ?? []).find(
+    (episode, position) =>
+      !viewing.watched.has(progressKey(item.id, episode.id)) && (position === 0 || viewing.watched.has(progressKey(item.id, episode.id - 1))),
+  );
 }

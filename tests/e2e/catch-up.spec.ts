@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import type { Page, TestInfo } from "@playwright/test";
 
-import { markWatchedViaApi, signUpViaApi, TEST_PASSWORD, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations } from "./helpers";
+import { markWatchedViaApi, openAccountPanel, signUpViaApi, TEST_PASSWORD, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations } from "./helpers";
 
 /**
  * Package 2.3: the catch-up wizard marks everything already seen in one `bulk` action, and series
@@ -98,7 +98,7 @@ test("the archive prompt and the account panel open the wizard; ticking Hawkeye 
   await expect(wizard).toBeHidden();
 
   // So does the account panel.
-  await page.getByRole("button", { name: `Open account: ${username}` }).click();
+  await openAccountPanel(page);
   await page.getByRole("dialog", { name: username }).getByRole("button", { name: "Catch up on what you've watched" }).click();
   await expect(wizard).toBeVisible();
 
@@ -164,7 +164,7 @@ test("if the server refuses a catch-up, the wizard comes back at Review and says
   const removal = await page.request.post("/api/progress", { data: { action: { type: "unwatch", contentId: "iron-man", episode: -1 } } });
   expect(removal.ok()).toBe(true);
 
-  await page.getByRole("button", { name: `Open account: ${username}` }).click();
+  await openAccountPanel(page);
   await page.getByRole("dialog", { name: username }).getByRole("button", { name: "Catch up on what you've watched" }).click();
   const wizard = page.getByRole("dialog", { name: WIZARD });
   await wizard.getByRole("button", { name: "Through Endgame" }).click();

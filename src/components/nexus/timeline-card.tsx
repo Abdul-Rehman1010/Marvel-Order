@@ -2,23 +2,16 @@ import Image from "next/image";
 import { Check, ChevronRight, LockKeyhole, Play, RotateCcw, SkipForward, Star } from "lucide-react";
 
 import { CardMenu } from "@/components/nexus/card-menu";
-import { dateLabel, unskipBlockedText, visibleLock } from "@/components/nexus/helpers";
+import { dateLabel, nextEpisodeOf, unskipBlockedText, visibleLock } from "@/components/nexus/helpers";
 import { WatchSource } from "@/components/nexus/watch-source";
 import type { ContentItem } from "@/lib/content";
 import { formatLockReason, formatRuntimeOf } from "@/lib/engine/format";
-import { isSkipped, isWatchedComplete, progressKey, unskipBlockers, watchedUnitCount, type ViewingIndex } from "@/lib/engine/state";
+import { isSkipped, isWatchedComplete, unskipBlockers, watchedUnitCount, type ViewingIndex } from "@/lib/engine/state";
 import { posterUrl } from "@/lib/media";
 import { DEFAULT_TINT, POSTER_TINTS } from "@/lib/poster-tints";
 import { usePointerTilt } from "@/lib/use-motion";
 
 /** The first unwatched episode of a series, when the one before it is watched (episodes go in order). */
-function nextEpisodeOf(item: ContentItem, viewing: ViewingIndex) {
-  return (item.episodes ?? []).find(
-    (episode, position) =>
-      !viewing.watched.has(progressKey(item.id, episode.id)) && (position === 0 || viewing.watched.has(progressKey(item.id, episode.id - 1))),
-  );
-}
-
 export function TimelineCard({
   item,
   index,

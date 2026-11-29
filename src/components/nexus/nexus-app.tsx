@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { ArrowDown, ArrowRight, Database, ListChecks, Search, Zap } from "lucide-react";
 import { Fragment, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
@@ -43,13 +42,11 @@ import {
 import { getStats } from "@/lib/engine/stats";
 import type { FirstScreen } from "@/lib/first-screen";
 import { normalizeWatchTitle } from "@/lib/watch-links";
-import { backdropUrl } from "@/lib/media";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useGlassSpotlight } from "@/lib/use-motion";
 import { DoomClock } from "@/components/nexus/doom-clock";
 import { ToastStack, type DelightToast, type DelightToastInput } from "@/components/nexus/toast-stack";
 import { CommandPalette } from "@/components/nexus/command-palette";
-import { MultiverseShelf } from "@/components/nexus/multiverse-shelf";
 import { LoreExperience } from "@/components/nexus/lore-experience";
 import { AccountPanel } from "@/components/nexus/account-panel";
 import { SkipConfirmation } from "@/components/nexus/skip-confirmation";
@@ -57,9 +54,9 @@ import { CatchUpWizard, type CatchUpFailure } from "@/components/nexus/catch-up-
 import { ArchiveToolbar, type FormatFilter, type ProgressFilter, type RequirementFilter } from "@/components/nexus/archive-toolbar";
 import { AuthScreen } from "@/components/nexus/auth-screen";
 import { DetailDrawer } from "@/components/nexus/detail-drawer";
-import { visibleLock } from "@/components/nexus/helpers";
 import { LoadingScreen } from "@/components/nexus/loading-screen";
-import { GlobalStatusRow, LocalStatusRow, NextOperationPanel } from "@/components/nexus/status-panels";
+import { StatusStrip } from "@/components/nexus/status-strip";
+import { UpNextHero } from "@/components/nexus/up-next-hero";
 import { TimelineCard } from "@/components/nexus/timeline-card";
 import { Topbar } from "@/components/nexus/topbar";
 import type { NexusApiRequest, PendingUnwatch } from "@/components/nexus/types";
@@ -94,11 +91,24 @@ function useCountdown() {
   };
 }
 
-/** The ticking clock renders only after hydration: the server cannot know the viewer's second or time zone. */
+/**
+ * The billboard's countdown (2.6): a compact clock, and on phones a chip ("32d 17h to Doomsday").
+ * The ticking values render only after hydration: the server cannot know the viewer's second or
+ * time zone.
+ */
 function DoomsdayCountdown() {
   const countdown = useCountdown();
   const hydrated = useHydrated();
-  return <DoomClock countdown={hydrated ? countdown : null} />;
+  const live = hydrated ? countdown : null;
+  return (
+    <>
+      <DoomClock countdown={live} compact />
+      <p className="doom-chip">
+        <span className="pulse-dot" aria-hidden="true" />
+        {live ? `${live.days}d ${String(live.hours).padStart(2, "0")}h` : "--d --h"} to Doomsday
+      </p>
+    </>
+  );
 }
 
 /** How long each kind of toast stays. The checkpoint toast's Undo is offered for 6 s. */
@@ -254,7 +264,6 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
     return true;
   }).filter((item) => item.title.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()));
   const nextRequired = items.find((item) => item.required && isOutstanding(item, viewing));
-  const nextUnlocked = items.find((item) => item.required && isOutstanding(item, viewing) && visibleLock(item, viewing, now) === null);
   const nextByUniverse = useMemo<Partial<Record<Universe, ContentItem>>>(() => ({
     mcu: MCU_CONTENT.find((candidate) => candidate.required && isOutstanding(candidate, viewing)),
     xmen: XMEN_CONTENT.find((candidate) => candidate.required && isOutstanding(candidate, viewing)),
@@ -562,10 +571,8 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   if (loadError) return <main className="loading-screen error-screen"><Zap size={34} /><p className="eyebrow">ARCHIVE LINK INTERRUPTED</p><h1>{loadError}</h1><button className="primary-action" onClick={loadProgress}>Retry connection <ArrowRight size={17} /></button></main>;
   if (!user) return <AuthScreen key={signedOutNotice} onAuthenticated={handleAuthenticated} request={request} initialNotice={signedOutNotice} />;
 
-  const activeHero = nextUnlocked ?? nextRequired ?? items.at(-1)!;
   const doomsdayComplete = doomsdayStats.complete;
   const daysUntilDoomsday = Math.max(0, Math.ceil(((hydrated ? DOOMSDAY : DOOMSDAY_UTC).getTime() - now) / 86400000));
-  const nextRequiredLock = nextRequired ? visibleLock(nextRequired, viewing, now) : null;
   const offline = progress.status === "offline";
   // "idle" once every change is saved; the browser tests wait for it before reloading.
   const syncState = offline ? "offline" : progress.outbox.length ? "saving" : "idle";
@@ -581,39 +588,38 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
         offline={offline}
         onOpenLore={() => openInUrl({ view: "lore" })}
         onOpenAccount={() => openInUrl({ view: "account" })}
+        onOpenCatchUp={() => openCatchUp()}
         onOpenSearch={() => setPaletteOpen(true)}
         onLogout={logout}
       />
 
-      <section className="mission-stage">
-        <div className="mission-stage-backdrop"><Image src={backdropUrl(activeHero)} alt="" fill priority sizes="100vw" /><div /></div>
-        <section className="mission-hero">
-        <div className="hero-content">
-          <div className="hero-copy">
-            <p className="eyebrow"><span className="pulse-dot" /> ACTIVE MISSION // {universe === "mcu" ? "EARTH-616" : universe === "xmen" ? "LEGACY MUTANT" : "STREET-LEVEL"}</p>
-            <h1>Road to <em>Doomsday</em></h1>
-            <p>{universe === "xmen" ? "Follow the mutant release order; Deadpool and Deadpool 2 use focused exceptions, and both Deadpool 2 and Deadpool & Wolverine are required for Doomsday." : universe === "street" ? "Follow each hero's seasons in order and meet the explicit crossover gates; unrelated New York stories can be watched independently." : "Complete every required transmission in release order. The timeline will protect you from what comes next."}</p>
-          </div>
-          <DoomsdayCountdown />
-        </div>
-        </section>
+      <h1 className="sr-only">Road to Doomsday</h1>
+      <UpNextHero
+        universe={universe}
+        items={items}
+        next={nextRequired}
+        viewing={viewing}
+        now={now}
+        doomsdayComplete={doomsdayComplete}
+        nextByUniverse={nextByUniverse}
+        inProgressSeries={inProgressSeries}
+        watchUrl={nextRequired ? watchCatalogue.links.get(normalizeWatchTitle(nextRequired.title)) : undefined}
+        saving={nextRequired ? isTitlePending(progress.pending, nextRequired) : false}
+        clock={<DoomsdayCountdown />}
+        onMark={(item, episode) => toggle(item, episode, true)}
+        onOpen={openTitle}
+        onOpenItem={openArchiveItem}
+      />
 
-        <section className="dashboard-content dashboard-summary">
-        <GlobalStatusRow doomsdayStats={doomsdayStats} doomsdayComplete={doomsdayComplete} daysUntilDoomsday={daysUntilDoomsday} />
-
-        <UniverseSwitch universe={universe} onSelect={selectUniverse} />
-
-        <LocalStatusRow trackStats={trackStats} universe={universe} />
-
-        <NextOperationPanel
-          nextRequired={nextRequired}
-          nextRequiredLock={nextRequiredLock}
-          universe={universe}
+      <section className="dashboard-content page-top">
+        <StatusStrip
+          doomsdayStats={doomsdayStats}
           doomsdayComplete={doomsdayComplete}
-          onOpen={openTitle}
+          daysUntilDoomsday={daysUntilDoomsday}
+          trackStats={trackStats}
+          universe={universe}
         />
-        <MultiverseShelf nextByUniverse={nextByUniverse} inProgressSeries={inProgressSeries} viewing={viewing} now={now} onOpenItem={openArchiveItem} />
-        </section>
+        <UniverseSwitch universe={universe} onSelect={selectUniverse} />
       </section>
 
       <section className="dashboard-content archive-content">

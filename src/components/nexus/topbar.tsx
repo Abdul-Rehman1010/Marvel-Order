@@ -1,13 +1,19 @@
-import { CircleUserRound, CloudOff, LogOut, Orbit, Search } from "lucide-react";
+import { CircleUserRound, CloudOff, Download, ListChecks, LogOut, Orbit, Search } from "lucide-react";
 
-import { InstallAppButton } from "@/components/nexus/install-app";
+import { CardMenu, type CardMenuItem } from "@/components/nexus/card-menu";
+import { useInstallApp } from "@/components/nexus/install-app";
 
+/**
+ * The top bar (package 2.6): brand · Lore · search · the account menu (Account, Catch up, Install
+ * app, Log out). Stats and Plan join it when their views exist (packages 3.4 and 3.3).
+ */
 export function Topbar({
   username,
   hasRecoveryCode,
   offline,
   onOpenLore,
   onOpenAccount,
+  onOpenCatchUp,
   onOpenSearch,
   onLogout,
 }: {
@@ -17,9 +23,18 @@ export function Topbar({
   offline: boolean;
   onOpenLore: () => void;
   onOpenAccount: () => void;
+  onOpenCatchUp: () => void;
   onOpenSearch: () => void;
   onLogout: () => void;
 }) {
+  const install = useInstallApp();
+  const accountItems: CardMenuItem[] = [
+    { key: "account", label: hasRecoveryCode ? "Account" : "Account · save a recovery code", icon: <CircleUserRound size={15} />, onSelect: onOpenAccount },
+    { key: "catch-up", label: "Catch up", icon: <ListChecks size={15} />, onSelect: onOpenCatchUp },
+    ...(install.available ? [{ key: "install", label: "Install app", icon: <Download size={15} />, onSelect: () => void install.install() }] : []),
+    { key: "logout", label: "Log out", icon: <LogOut size={15} />, onSelect: onLogout },
+  ];
+
   return (
     <header className="topbar">
       <div className="brand-lockup compact">
@@ -28,20 +43,27 @@ export function Topbar({
       </div>
       {offline && <span className="sync-chip" aria-hidden="true"><CloudOff size={14} /> Offline — changes will sync</span>}
       <span className="sr-only" role="status">{offline ? "Offline. Your changes are kept and will sync when the connection is back." : ""}</span>
-      <nav>
+      <nav aria-label="Views">
         <button onClick={() => onOpenLore()}><Orbit size={15} /> Lore brief</button>
       </nav>
       <div className="operator-block">
-        <button type="button" className="operator-name" onClick={() => onOpenAccount()} aria-label={`Open account: ${username}`} aria-haspopup="dialog">
-          <CircleUserRound size={18} />
-          <span><small>OPERATOR</small><strong>{username}</strong></span>
-          {!hasRecoveryCode && <i className="operator-alert" aria-hidden="true" />}
-        </button>
-        <InstallAppButton />
         <button className="icon-button" onClick={() => onOpenSearch()} aria-label="Search the archive (Ctrl K)"><Search size={17} /></button>
         <button className="mobile-lore-action" onClick={() => onOpenLore()} aria-label="Open lore brief"><Orbit size={17} /><span>Lore</span></button>
-        <button className="icon-button" onClick={onLogout} aria-label="Log out"><LogOut size={17} /></button>
+        <CardMenu
+          label={`Account menu: ${username}`}
+          items={accountItems}
+          className="card-menu account-menu"
+          triggerClassName="operator-name"
+          trigger={
+            <>
+              <CircleUserRound size={18} />
+              <span><small>OPERATOR</small><strong>{username}</strong></span>
+              {!hasRecoveryCode && <i className="operator-alert" aria-hidden="true" />}
+            </>
+          }
+        />
       </div>
+      {install.guide}
     </header>
   );
 }

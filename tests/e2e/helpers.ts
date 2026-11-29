@@ -125,3 +125,18 @@ export async function settle(page: Page) {
   });
   await page.waitForTimeout(300);
 }
+
+/** The top bar's account menu button (package 2.6); its name is "Account menu: <username>". */
+export const accountMenuButton = (page: Page) => page.getByRole("button", { name: /^Account menu: / });
+
+/** Opens the account panel through the account menu. */
+export async function openAccountPanel(page: Page) {
+  await accountMenuButton(page).click();
+  await page.getByRole("menuitem", { name: /^Account/ }).click();
+}
+
+/** Logs out through the account menu. */
+export async function logOut(page: Page) {
+  await accountMenuButton(page).click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
+}

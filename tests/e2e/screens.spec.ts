@@ -14,7 +14,7 @@ import path from "node:path";
 import { expect, test } from "./fixtures";
 import type { Page, TestInfo } from "@playwright/test";
 
-import { markWatchedViaApi, settle, signUpViaApi, TEST_PASSWORD, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations } from "./helpers";
+import { accountMenuButton, markWatchedViaApi, openAccountPanel, settle, signUpViaApi, TEST_PASSWORD, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations } from "./helpers";
 
 const SEED = [
   // Nine MCU films, in release order.
@@ -187,7 +187,7 @@ test("baseline screenshots and layout numbers", async ({ page }, testInfo) => {
   await expect(page.getByRole("dialog", { name: "Doom Flix guide" })).toBeHidden();
 
   // 9. Account panel, opened from the operator name (an icon button on phones).
-  await page.getByRole("button", { name: `Open account: ${username}` }).click();
+  await openAccountPanel(page);
   const panel = page.getByRole("dialog", { name: username });
   await expect(panel).toBeVisible();
   await shots.take(page, "09-account-panel");
@@ -247,7 +247,7 @@ test("baseline screenshots and layout numbers", async ({ page }, testInfo) => {
   await closeDialogWithEscape(page, "Avengers: Age of Ultron");
 
   // 16. Catch-up wizard (package 2.3), from the account panel, with "Through Endgame" picked.
-  await page.getByRole("button", { name: `Open account: ${username}` }).click();
+  await openAccountPanel(page);
   await page.getByRole("dialog", { name: username }).getByRole("button", { name: "Catch up on what you've watched" }).click();
   const wizard = page.getByRole("dialog", { name: "Catch up on what you've watched" });
   await wizard.getByRole("button", { name: "Through Endgame" }).click();
@@ -262,6 +262,23 @@ test("baseline screenshots and layout numbers", async ({ page }, testInfo) => {
   await shots.take(page, "17-catch-up-review");
   await wizard.getByRole("button", { name: "Close catch-up" }).click();
   await expect(wizard).toBeHidden();
+
+  // 18. The top bar's account menu (package 2.6).
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await accountMenuButton(page).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await shots.take(page, "18-account-menu");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
+
+  // 19. The status strip with its pace panel and its Details open (package 2.6).
+  const strip = page.getByRole("region", { name: "Progress" });
+  await strip.getByRole("button", { name: "Details" }).click();
+  await strip.locator(".pace-chip").click();
+  await expect(page.getByRole("group", { name: "Viewing pace" })).toBeVisible();
+  await strip.scrollIntoViewIfNeeded();
+  await shots.take(page, "19-status-details");
+  await page.keyboard.press("Escape");
 
   expect(cspViolations, "Content Security Policy violations").toEqual([]);
 });

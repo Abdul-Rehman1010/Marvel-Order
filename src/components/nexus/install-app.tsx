@@ -62,11 +62,14 @@ function getInstallMode(): InstallMode {
   return manualInstallMode() ?? "none";
 }
 
-export function InstallAppButton() {
+/**
+ * Whether this browser can install the app, the action that does it, and the instructions dialog
+ * some browsers need (render `guide` somewhere that stays mounted). Since 2.6 "Install app" is an
+ * item in the top bar's account menu.
+ */
+export function useInstallApp() {
   const mode = useSyncExternalStore(subscribe, getInstallMode, () => "none" as const);
   const [guide, setGuide] = useState<GuideMode | null>(null);
-
-  if (mode === "none" && !guide) return null;
 
   async function install() {
     if (mode === "prompt" && deferredPrompt) {
@@ -80,16 +83,11 @@ export function InstallAppButton() {
     if (mode === "ios" || mode === "mac-safari") setGuide(mode);
   }
 
-  return (
-    <>
-      {mode !== "none" && (
-        <button className="install-app-action" onClick={install} aria-label="Install Doom Flix app">
-          <Download size={16} /><span>Install</span>
-        </button>
-      )}
-      {guide && <InstallGuide mode={guide} onClose={() => setGuide(null)} />}
-    </>
-  );
+  return {
+    available: mode !== "none",
+    install,
+    guide: guide ? <InstallGuide mode={guide} onClose={() => setGuide(null)} /> : null,
+  };
 }
 
 function InstallGuide({ mode, onClose }: { mode: GuideMode; onClose: () => void }) {

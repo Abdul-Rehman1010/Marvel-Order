@@ -33,13 +33,13 @@ function FlapUnit({ unit, value }: { unit: Unit; value: number | null }) {
  * `countdown` is `null` on the server and during hydration (2.4 step C): the digits read "--" until
  * the browser's own clock takes over, so the server HTML never shows a time that is already wrong.
  */
-export function DoomClock({ countdown }: { countdown: Record<Unit, number> | null }) {
+export function DoomClock({ countdown, compact = false }: { countdown: Record<Unit, number> | null; compact?: boolean }) {
   const units: Unit[] = ["days", "hours", "minutes", "seconds"];
   const srText = countdown
     ? `${countdown.days} days, ${countdown.hours} hours, ${countdown.minutes} minutes, ${countdown.seconds} seconds until Avengers: Doomsday`
     : "Counting down to Avengers: Doomsday";
   return (
-    <div className="doom-clock">
+    <div className={compact ? "doom-clock compact" : "doom-clock"}>
       <div className="doom-clock-head">
         <span className="pulse-dot" /> DOOMSDAY ARRIVES
       </div>

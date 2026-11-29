@@ -16,7 +16,20 @@ export type CardMenuItem = {
  * item; Arrow keys, Home and End move between items; Escape closes it and puts focus back on the
  * button; Tab, a press anywhere else, or focus moving elsewhere closes it.
  */
-export function CardMenu({ label, items }: { label: string; items: CardMenuItem[] }) {
+export function CardMenu({
+  label,
+  items,
+  trigger,
+  className = "card-menu",
+  triggerClassName = "card-menu-trigger",
+}: {
+  label: string;
+  items: CardMenuItem[];
+  /** What the button shows; an ellipsis by default. The top bar's account menu shows the operator (2.6). */
+  trigger?: ReactNode;
+  className?: string;
+  triggerClassName?: string;
+}) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -56,7 +69,7 @@ export function CardMenu({ label, items }: { label: string; items: CardMenuItem[
 
   return (
     <div
-      className="card-menu"
+      className={className}
       onBlur={(event) => {
         // Focus moved to something else on the page (a keyboard shortcut, say): close. A press
         // that leaves focus nowhere (relatedTarget null, as Safari does) is handled by pointerdown.
@@ -67,7 +80,7 @@ export function CardMenu({ label, items }: { label: string; items: CardMenuItem[
       <button
         ref={triggerRef}
         type="button"
-        className="card-menu-trigger"
+        className={triggerClassName}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -79,7 +92,7 @@ export function CardMenu({ label, items }: { label: string; items: CardMenuItem[
           setOpen(true);
         }}
       >
-        <Ellipsis size={17} />
+        {trigger ?? <Ellipsis size={17} />}
       </button>
       {open && (
         <div ref={menuRef} id={menuId} className="card-menu-list" role="menu" aria-label={label} onKeyDown={onMenuKeyDown}>

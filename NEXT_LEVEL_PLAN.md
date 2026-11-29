@@ -104,6 +104,7 @@ src/lib/client/      gateway.ts  use-progress.ts  use-url-state.ts  prefs.ts
 src/components/nexus/  (marvel-nexus.tsx was split into this folder in 2.4 step A; the shell is nexus-app.tsx)
 src/styles/          tokens.css base.css topbar.css carousel.css hero.css dashboard.css archive.css overlays.css drawer.css
                      toasts.css palette.css footer.css loading.css auth.css responsive.css lore.css   (split of globals.css, 2.4; imported in this order)
+                     page-top.css   (2.6: billboard, status strip, account menu; imported last)
 tests/unit  tests/api  tests/e2e
 scripts/             catalogue-check.mjs  sync-tmdb.mjs  (existing: reset-users.mjs, extract-poster-tints.mjs)
 ```
@@ -428,7 +429,7 @@ Titles in `code` are catalogue ids. "Full account" means every released unit wat
 - **Up-next billboard** (`up-next-hero.tsx`, about 250 px tall on desktop) over the next title's backdrop: eyebrow "UP NEXT · MCU · 10 of 60"; the title; release date, duration and phase; a one-line summary; primary **Mark watched** (or "Mark E05 watched" for a series) calling `dispatch` directly; secondary "Details"; a watch-provider button when a link exists. If the next required title is locked by another universe, the primary action is "Go to {prerequisite}". Under the buttons, chips for the next title in the other two universes and any series in progress (this absorbs `MultiverseShelf`). The countdown sits on the right in a compact form.
 - **Status strip** (`status-strip.tsx`, one row): Doomsday readiness ring with watched / remaining / skipped; required time left with a pace chip that opens the Plan; the active tab's completion bar; a "Details" disclosure revealing today's counter grid and local time panel.
 - Phone: billboard with the action visible on first paint; countdown collapses to a chip ("32d 17h to Doomsday"); strip becomes two compact tiles.
-- [ ] Acceptance: at 1440×900 the first card's top is ≤ 720 px (was 1,379); at 1366×768 it is inside the first viewport; at 390×844 the billboard's primary action is fully visible without scrolling; marking from the billboard advances it to the next title.
+- [x] Acceptance: at 1440×900 the first card's top is ≤ 720 px (was 1,379); at 1366×768 it is inside the first viewport; at 390×844 the billboard's primary action is fully visible without scrolling; marking from the billboard advances it to the next title. *(Done 2026-11-30: first card top 708 px at 1440 and 707 px at 1366 (both 1,325 before); the action is on the phone's first screen; marking moves the billboard to the next title, and for a series to the next episode. `tests/e2e/page-top.spec.ts` checks all four at every size. See the 2.6 record.)*
 
 #### 2.7 Cards, toolbar, phase collapse, view modes
 - Depends on 2.6.
@@ -885,7 +886,7 @@ Each package appends here when it is done: what changed, anything that differs f
 - Layout at 1440 / 1366 / 390: first card top 1,325 / 1,325 / 2,184 px (was 1,379 / 1,379 / 2,242); page height 12,585 / 12,607 / 24,024 px; text under 11 px 26 / 26 / 32 nodes (was 29 / 29 / 35); no horizontal overflow. Compare later runs with these numbers.
 - `marvel-vault.db`, `public/watch-links.csv` and `src/lib/watch-links.ts` untouched.
 
-### M2 — Fast start, fast flow (in progress: 2.1, 2.2 and 2.3 done on 2026-11-24; 2.4 and 2.5 on 2026-11-29)
+### M2 — Fast start, fast flow (in progress: 2.1, 2.2 and 2.3 done on 2026-11-24; 2.4 and 2.5 on 2026-11-29; 2.6 on 2026-11-30)
 
 **2.1 Client progress store: instant ticks, Undo, accurate confirmations** (Opus, 2026-11-24). The unit tests for the queue were written before the store, as §8 asks when this package runs on Opus.
 
@@ -1253,4 +1254,56 @@ Each package appends here when it is done: what changed, anything that differs f
 - Layout, unchanged: first card top 1,325 / 1,325 / 2,184 px; page height 12,585 / 12,607 / 24,058 px; text under 11 px 26 / 26 / 32 nodes; no horizontal overflow.
 - Screenshots: all 51 compared with the run after 2.4 step C. 25 are identical; the rest differ only in the operator's name, the countdown, the recovery code and the blurred backdrop behind dialogs. Looked at: `11-unwatch-confirmation` at 390 against the 2.4 shot.
 - `marvel-vault.db` was not used by any run of this package (every run used `.tmp/`). Its modification time is now 2026-11-29 23:30:01, same size: that was before this package ran any app code, two minutes before the owner's commit `5eb3628` "2.4", most likely a local run of the app without `TURSO_DATABASE_URL` (gap G11). The file was not opened to check. `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched.
+- Not done on purpose: no commit or push, and the roadmap page is not republished (end of M2).
+
+**2.6 Page top: top bar, "Up next" billboard, status strip** (Opus, 2026-11-30).
+
+*What replaced what.* The hero ("Road to Doomsday" and its rule sentence), both status rows, the "next required checkpoint" panel and the multiverse shelf are gone. `status-panels.tsx` and `multiverse-shelf.tsx` are deleted, and so are their 103 one-line CSS rules (`hero.css`, `dashboard.css`, `responsive.css`, `topbar.css`). The page now reads: top bar, billboard, status strip, universe tabs, archive. A screen-reader-only `<h1>Road to Doomsday</h1>` keeps the page heading.
+
+- **Top bar** (`topbar.tsx`): brand · Lore brief · search · account menu.
+  - The menu is `CardMenu` (2.2), now able to take its own trigger: the operator name, or an icon on phones, with the recovery-code dot.
+  - Items: Account (it reads "Account · save a recovery code" while there is none), Catch up, Install app (only when the browser can install; `install-app.tsx` is now the hook `useInstallApp()`), and Log out.
+  - Stats and Plan are left out until their views exist (gaps D20, C13).
+- **Billboard** (`up-next-hero.tsx`, about 240 px tall on desktop), over the next title's backdrop:
+  - The eyebrow "UP NEXT · MCU · 10 of 44" counts the tab's required titles (gap D21). Then the title, date · runtime (or "E05 of 10 · episode title") · phase, and the one-line summary.
+  - The primary action is chosen by the title's state:
+    - open film or special: **Mark watched**;
+    - open series: **Mark E05 watched** (`nextEpisodeOf`, moved to `helpers.ts`);
+    - locked by a prerequisite: **Go to {prerequisite}**, which opens it on its own tab;
+    - not released yet: "Releases {date}", with nothing to press.
+  - Marking goes through the same `toggle` → `runAction` → `dispatch` path as a card, so it shows at once, gets the same toasts and Undo, and marks the button while saving.
+  - Secondary buttons: "Details", which opens the drawer, and "Watch" when a watch link exists and the title is open.
+  - Chips under the buttons: the other two universes' next titles, then series in progress, without repeating a title.
+  - The countdown sits on the right as a compact `DoomClock`. On phones it is a chip ("17d 23h to Doomsday") above the eyebrow, "--d --h" until hydration.
+  - When the tab is done it says so ("MCU archive complete", or "Ready for Avengers: Doomsday").
+- **Status strip** (`status-strip.tsx`, one row on desktop; `CheckpointCounts` moved here):
+  - Doomsday readiness: a small ring with watched / remaining / skipped; the tile keeps the `doomsday-progress` class the tests read.
+  - Required time left, with a pace chip ("≈ 6h 40m/day"). The chip opens the existing `PacePlanner` in a small panel that closes on Escape or a press outside (gap D20).
+  - The active tab's completion bar.
+  - "Details", which reveals the tab's counter grid and its time left.
+  - At 1120 px and below it wraps to two columns. On phones it is two tiles, then the tab's bar and Details under them.
+- **Styles**: `src/styles/page-top.css`, imported last, with its own phone rules. Spacing was tightened step by step against the 720 px target: the first measurement was 775 px, then 722, then 708.
+
+*Tests.*
+- `tests/unit/up-next.test.tsx` (6): one test for each primary action (film, series episode, "Go to" a prerequisite with the watch link hidden, "Releases"), the two complete states, and the chips (no repeats; each opens its title).
+- `tests/e2e/page-top.spec.ts` (4 tests × 3 sizes):
+  - the layout acceptance at each size;
+  - marking from the billboard moves it on (Iron Man → The Incredible Hulk; Daredevil E01 → E02, still there after a reload);
+  - the account menu's items;
+  - the pace panel and Details.
+- The specs now open the account panel and log out through the menu (`openAccountPanel`, `logOut` and `accountMenuButton` in `tests/e2e/helpers.ts`). The skip spec reads the billboard instead of the shelf.
+- `screens.spec.ts` adds `18-account-menu` and `19-status-details`.
+
+**Verification after 2.6, 2026-11-30** (scratch databases only):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 339 passed (333 + 6); `npm run build`: OK.
+- `npx playwright test --timeout=240000`: 105 passed on the dev server (93 + 12). The same 105 passed on a production build (`next start` through a temporary config in `.tmp/`, deleted afterwards), with the same layout numbers.
+- New layout numbers, the baseline from now on:
+
+  | Size | First card top | Page height | Text under 11 px | Horizontal overflow |
+  | --- | --- | --- | --- | --- |
+  | 1440 | 708 px (was 1,325) | 11,968 px | 15 nodes (was 26) | none |
+  | 1366 | 707 px (was 1,325) | 11,989 px | 15 nodes (was 26) | none |
+  | 390 | 1,183 px (was 2,184) | 23,056 px | 12 nodes (was 32) | none |
+- Screenshots looked at: `02-dashboard-top` at all three sizes, `18-account-menu` at 390 and `19-status-details` at 1440. Everything below the universe tabs is unchanged; shots that show the page top differ by design.
+- `marvel-vault.db` unchanged since the owner's run of 2026-11-29 23:30 (102,400 bytes). `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched.
 - Not done on purpose: no commit or push, and the roadmap page is not republished (end of M2).

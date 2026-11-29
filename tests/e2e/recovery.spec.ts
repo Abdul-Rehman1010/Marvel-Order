@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
 import type { Page } from "@playwright/test";
 
-import { TEST_PASSWORD, uniqueUsername, useOwnClientIp, watchCspViolations } from "./helpers";
+import { accountMenuButton, logOut, openAccountPanel, TEST_PASSWORD, uniqueUsername, useOwnClientIp, watchCspViolations } from "./helpers";
 
 const NEW_PASSWORD = "recovered-password-2";
 
@@ -62,7 +62,7 @@ test("sign up, save the recovery code, recover with it; the old password stops w
   const code = await confirmCode(page, "Save your recovery code");
   expect(code).toBe(shownCode);
   await closeCatchUp(page);
-  await page.getByRole("button", { name: "Log out" }).click();
+  await logOut(page);
 
   // Forgot password: username, the saved code (typed in lower case, as people do), a new password.
   await page.getByRole("button", { name: "Forgot password?" }).click();
@@ -75,17 +75,17 @@ test("sign up, save the recovery code, recover with it; the old password stops w
   // A new code replaces the used one, then the user is signed in.
   const newCode = await confirmCode(page, "Password changed. Save your new recovery code");
   expect(newCode).not.toBe(code);
-  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
-  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(accountMenuButton(page)).toBeVisible();
+  await logOut(page);
 
   // The old password fails; the new one works.
   await signIn(page, username, TEST_PASSWORD);
   await expect(page.locator(".auth-panel .form-error")).toHaveText(/Username or password is incorrect\./);
   await signIn(page, username, NEW_PASSWORD);
-  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+  await expect(accountMenuButton(page)).toBeVisible();
 
   // The used code no longer works.
-  await page.getByRole("button", { name: "Log out" }).click();
+  await logOut(page);
   await page.getByRole("button", { name: "Forgot password?" }).click();
   await page.locator('input[name="username"]').fill(username);
   await page.locator('input[name="recoveryCode"]').fill(code);
@@ -106,7 +106,7 @@ test("account panel: sign out everywhere, then delete the account", async ({ pag
   await closeCatchUp(page);
 
   // Sign out everywhere: needs the current password, and lands on the sign-in screen.
-  await page.getByRole("button", { name: `Open account: ${username}` }).click();
+  await openAccountPanel(page);
   let panel = page.getByRole("dialog", { name: username });
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Sign out everywhere" }).click();
@@ -122,7 +122,7 @@ test("account panel: sign out everywhere, then delete the account", async ({ pag
 
   // Delete: the button stays disabled until the username is typed.
   await signIn(page, username, TEST_PASSWORD);
-  await page.getByRole("button", { name: `Open account: ${username}` }).click();
+  await openAccountPanel(page);
   panel = page.getByRole("dialog", { name: username });
   await panel.getByLabel("Current password").fill(TEST_PASSWORD);
   const deleteButton = panel.getByRole("button", { name: "Delete account" });

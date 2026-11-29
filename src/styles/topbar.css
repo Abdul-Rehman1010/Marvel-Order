@@ -32,8 +32,6 @@
 .icon-button:hover { color: var(--text); border-color: var(--accent); background: var(--hover); }
 .mobile-lore-action { min-height: 36px; padding: 0 11px; display: none; align-items: center; gap: 7px; border: 1px solid rgb(168 255 96 / 42%); border-radius: 9px; background: rgb(168 255 96 / 8%); color: var(--global); cursor: pointer; font: 700 11px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; transition: .2s ease; }
 .mobile-lore-action:hover { border-color: var(--global); background: rgb(168 255 96 / 13%); color: var(--text); }
-.install-app-action { min-height: 36px; padding: 0 11px; display: flex; align-items: center; gap: 7px; border: 1px solid rgb(168 255 96 / 42%); border-radius: 9px; background: rgb(168 255 96 / 8%); color: var(--global); cursor: pointer; font: 700 11px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; transition: .2s ease; }
-.install-app-action:hover { border-color: var(--global); background: rgb(168 255 96 / 13%); color: var(--text); }
 .install-guide { border-color: rgb(168 255 96 / 38%); }
 .install-guide .confirmation-icon { border-color: rgb(168 255 96 / 36%); background: rgb(168 255 96 / 9%); color: var(--global); }
 .install-steps { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 10px; color: var(--secondary); font-size: 14px; line-height: 1.55; }

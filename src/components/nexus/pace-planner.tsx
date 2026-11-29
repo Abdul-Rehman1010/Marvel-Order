@@ -7,7 +7,7 @@ const BUDGET_OPTIONS_MIN = [60, 120, 180] as const;
 const STORAGE_KEY = "doomflix.pace.nightlyMinutes";
 const DEFAULT_MINUTES = 120;
 
-function formatMinutes(minutes: number) {
+export function formatMinutes(minutes: number) {
   const hours = Math.floor(minutes / 60);
   const mins = Math.round(minutes % 60);
   if (hours <= 0) return `${mins}m`;

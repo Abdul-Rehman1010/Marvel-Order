@@ -5,7 +5,7 @@
 import { expect, test } from "./fixtures";
 import type { Page } from "@playwright/test";
 
-import { signUpViaApi, uniqueUsername, useOwnClientIp, watchHydrationErrors } from "./helpers";
+import { openAccountPanel, signUpViaApi, uniqueUsername, useOwnClientIp, watchHydrationErrors } from "./helpers";
 
 const search = (page: Page) => new URL(page.url()).search;
 const historyLength = (page: Page) => page.evaluate(() => window.history.length);
@@ -122,7 +122,7 @@ test("the account panel and the catch-up wizard are views too", async ({ page },
   await signUpViaApi(page.request, username);
   await page.goto("/");
 
-  await page.getByRole("button", { name: `Open account: ${username}` }).click();
+  await openAccountPanel(page);
   const panel = page.getByRole("dialog", { name: username });
   await expect(panel).toBeVisible();
   expect(search(page)).toBe("?view=account");

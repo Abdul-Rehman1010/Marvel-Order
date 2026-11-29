@@ -1,18 +1,5 @@
-/* Mission stage, hero copy and the Doomsday countdown clock. Split from globals.css (package 2.4); the rules are unchanged and keep their order. */
-.mission-stage { position: relative; isolation: isolate; overflow: hidden; border-bottom: 1px solid rgb(42 66 49 / 68%); }
-.mission-stage-backdrop { position: absolute; inset: 0; z-index: -2; }
-.mission-stage-backdrop img { object-fit: cover; object-position: center 34%; filter: saturate(1.14) contrast(1.04) brightness(.9); animation: ken-burns-drift 26s ease-in-out infinite alternate; }
+/* The pulse dot and the Doomsday countdown clock (the billboard of 2.6 uses them; its own styles are in page-top.css). Split from globals.css (package 2.4); the rules keep their order. */
 @keyframes ken-burns-drift { from { transform: scale(1); } to { transform: scale(1.07); } }
-.mission-stage-backdrop > div { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(7 11 8 / 8%) 0%, rgb(7 11 8 / 32%) 43%, rgb(7 11 8 / 64%) 78%, rgb(7 11 8 / 97%) 100%), linear-gradient(90deg, var(--canvas) 0%, rgb(7 11 8 / 89%) 28%, rgb(7 11 8 / 38%) 60%, rgb(7 11 8 / 10%) 84%, rgb(7 11 8 / 44%) 100%); }
-.mission-stage .glass-panel { background: linear-gradient(145deg, rgb(19 32 25 / 85%), rgb(13 21 16 / 74%)); backdrop-filter: blur(10px); }
-.mission-stage .doomsday-progress { background: linear-gradient(125deg, rgb(168 255 96 / 17%), rgb(13 21 16 / 84%) 58%); }
-.mission-stage .universe-switch { background: rgb(13 21 16 / 78%); backdrop-filter: blur(10px); }
-.mission-hero { height: 210px; position: relative; border-bottom: 1px solid rgb(42 66 49 / 48%); }
-.hero-content { width: min(1400px, calc(100% - 48px)); height: 100%; margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 40px; }
-.hero-copy { max-width: 710px; }
-.hero-copy h1 { margin: 11px 0 8px; font: 750 clamp(34px, 4vw, 57px)/.98 var(--display); letter-spacing: -.045em; }
-.hero-copy h1 em { color: var(--global); font-style: normal; text-shadow: 0 0 28px rgb(168 255 96 / 30%); }
-.hero-copy > p:last-child { max-width: 620px; margin: 0; color: var(--secondary); font-size: 14px; }
 .pulse-dot { width: 8px; height: 8px; display: inline-block; border-radius: 50%; background: var(--global); box-shadow: 0 0 14px var(--global); animation: pulse 2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .45; transform: scale(.78); } }
 .doom-clock { min-width: 350px; padding: 17px 20px; border: 1px solid rgb(168 255 96 / 44%); border-radius: 14px; background: rgb(13 21 16 / 76%); box-shadow: 0 0 34px rgb(168 255 96 / 6%); backdrop-filter: blur(12px); }

@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-import { TEST_PASSWORD, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations } from "./helpers";
+import { accountMenuButton, logOut, TEST_PASSWORD, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations } from "./helpers";
 
 test("sign up, mark Iron Man, reload, un-watch, sign out", async ({ page }, testInfo) => {
   await useOwnClientIp(page, testInfo);
@@ -34,8 +34,8 @@ test("sign up, mark Iron Man, reload, un-watch, sign out", async ({ page }, test
   await expect(wizard).toBeVisible();
   await wizard.getByRole("button", { name: "Close catch-up" }).click();
   await expect(wizard).toBeHidden();
-  // The operator name is hidden on phones, so use the Log out button to know we are signed in.
-  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+  // The account menu (package 2.6) shows that we are signed in.
+  await expect(accountMenuButton(page)).toBeVisible();
 
   // Mark Iron Man watched.
   const ironMan = () => page.locator("#timeline-item-iron-man");
@@ -56,7 +56,7 @@ test("sign up, mark Iron Man, reload, un-watch, sign out", async ({ page }, test
   await expect(ironMan().getByRole("button", { name: "Mark watched", exact: true })).toBeVisible();
 
   // Sign out returns to the sign-in screen, and the session is really gone after a reload.
-  await page.getByRole("button", { name: "Log out" }).click();
+  await logOut(page);
   await expect(page.getByRole("heading", { name: "Resume your mission" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Resume your mission" })).toBeVisible();

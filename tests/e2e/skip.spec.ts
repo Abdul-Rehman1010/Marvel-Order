@@ -113,7 +113,8 @@ test("a partly watched series is skipped from its drawer, keeps its episodes, an
     markWatchedViaApi(request, [1, 2, 3].map((episode) => ({ contentId: "defenders-daredevil-1", episode }))),
   );
   await page.getByRole("tab", { name: "Street-Level saga" }).click();
-  await expect(page.locator(".multiverse-shelf")).toContainText("Daredevil — Season 1");
+  // The started season is the tab's next title, so it is the billboard's (package 2.6).
+  await expect(page.locator(".up-next h2")).toHaveText("Daredevil — Season 1");
 
   await card(page, "defenders-daredevil-1").locator(".card-visual").click();
   const drawer = page.getByRole("dialog", { name: "Daredevil — Season 1" });
@@ -131,9 +132,9 @@ test("a partly watched series is skipped from its drawer, keeps its episodes, an
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
 
-  // Season 2 is open now, and the skipped season left the "in progress" shelf.
+  // Season 2 is open now, and the billboard moved on from the skipped season.
   await expect(card(page, "defenders-daredevil-2").locator(".card-availability.locked")).toHaveCount(0);
-  await expect(page.locator(".multiverse-shelf")).not.toContainText("Daredevil — Season 1");
+  await expect(page.locator(".up-next h2")).not.toHaveText("Daredevil — Season 1");
 
   // Un-skip from the drawer: nothing later was watched, so it is allowed straight away.
   await card(page, "defenders-daredevil-1").locator(".card-visual").click();
