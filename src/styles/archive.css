@@ -20,7 +20,7 @@
 .era-heading { grid-column: 1 / -1; margin-top: 16px; display: flex; align-items: center; gap: 12px; color: var(--muted); font: 700 12px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; }
 .era-heading:first-child { margin-top: 0; }
 .era-heading i { height: 1px; flex: 1; background: linear-gradient(90deg, var(--border), transparent); }
-.timeline-card { min-width: 0; min-height: 218px; scroll-margin-top: 96px; display: flex; align-items: flex-start; overflow: hidden; border: 1px solid var(--border); border-radius: 15px; background: linear-gradient(135deg, var(--raised), var(--base)); box-shadow: 0 16px 40px rgb(0 0 0 / 16%); transition: transform var(--dur-med) var(--ease-out-expo), border-color var(--dur-med) ease, background var(--dur-med) ease, box-shadow var(--dur-med) ease; }
+.timeline-card { min-width: 0; min-height: 218px; scroll-margin-top: calc(96px + env(safe-area-inset-top)); display: flex; align-items: flex-start; overflow: hidden; border: 1px solid var(--border); border-radius: 15px; background: linear-gradient(135deg, var(--raised), var(--base)); box-shadow: 0 16px 40px rgb(0 0 0 / 16%); transition: transform var(--dur-med) var(--ease-out-expo), border-color var(--dur-med) ease, background var(--dur-med) ease, box-shadow var(--dur-med) ease; }
 .timeline-card:hover { transform: translateY(-3px); border-color: rgb(var(--tint) / 55%); background: linear-gradient(135deg, var(--hover), var(--base)); box-shadow: 0 20px 48px rgb(0 0 0 / 22%), 0 16px 34px -14px rgb(var(--tint) / 45%); }
 .timeline-card.is-complete { border-color: rgb(101 214 163 / 46%); }
 .timeline-card.is-optional { border-color: rgb(232 196 119 / 30%); }

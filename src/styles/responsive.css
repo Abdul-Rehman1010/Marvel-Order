@@ -16,13 +16,10 @@
   .operator-name > span { display: none; }
 }
 
-/* Narrow phones: the account button (1.5) made the top bar one button longer, so the Lore
-   button shows its icon only and the brand keeps to one line. It keeps its accessible name. */
-@media (max-width: 430px) {
-  .checkpoint-counts dt svg { display: none; }
-  .checkpoint-counts > div { padding-right: 9px; padding-left: 9px; }
-  .mobile-lore-action { width: 44px; padding: 0; justify-content: center; }
-  .mobile-lore-action span { display: none; }
+/* Phones: compact tabs, stacked archive heading, 44 px targets, the drawer as a sheet, the
+   one-column sign-in screen. Up to 580 px wide: this block stopped at 430 px until 2026-11-30,
+   which left the 440 px "Pro Max" iPhones with the squeezed tablet layout. */
+@media (max-width: 580px) {
   .doom-clock { width: 100%; min-width: 0; }
   .dashboard-content { width: calc(100% - 28px); padding-top: 18px; }
   .universe-switch > button { min-height: 64px; padding: 7px; flex-direction: column; gap: 5px; }
@@ -62,6 +59,15 @@
   .auth-panel .primary-action { min-height: 48px; }
 }
 
+/* Narrow phones: the account button (1.5) made the top bar one button longer, so the Lore
+   button shows its icon only and the brand keeps to one line. It keeps its accessible name. */
+@media (max-width: 430px) {
+  .checkpoint-counts dt svg { display: none; }
+  .checkpoint-counts > div { padding-right: 9px; padding-left: 9px; }
+  .mobile-lore-action { width: 44px; padding: 0; justify-content: center; }
+  .mobile-lore-action span { display: none; }
+}
+
 @media (max-width: 580px) {
   body { font-size: 14px; }
   .loading-screen { padding: 20px; }
@@ -99,7 +105,7 @@
   .filter-row button { min-width: 0; padding: 7px; line-height: 1.25; }
   .timeline-grid { gap: 12px; }
   .era-heading { margin-top: 12px; }
-  .timeline-card { min-height: 0; scroll-margin-top: 76px; }
+  .timeline-card { min-height: 0; scroll-margin-top: calc(76px + env(safe-area-inset-top)); }
   .card-visual { width: clamp(82px, 25vw, 96px); height: auto; min-height: 0; aspect-ratio: 2 / 3; margin: 12px 0 12px 12px; }
   .card-copy { min-height: 100%; padding: 12px; }
   .card-copy h3 { font-size: 18px; line-height: 1.18; overflow-wrap: anywhere; }
