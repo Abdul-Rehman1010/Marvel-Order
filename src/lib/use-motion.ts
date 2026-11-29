@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -201,57 +201,6 @@ export function useDialogBehavior(onClose: () => void) {
   }, []);
 
   return dialogRef;
-}
-
-/**
- * Pushes one history entry on mount (for a full-screen overlay that should
- * close on the phone/browser's own Back) and calls `onBackButton` when the
- * user actually triggers that back navigation. Returns `consumeHistoryEntry`,
- * which a UI-initiated close (a Back button, Escape, or a swipe) should call
- * so the pushed entry is popped without the resulting popstate re-triggering
- * `onBackButton` a second time.
- */
-export function useHistoryClose(onBackButton: () => void) {
-  const pushedRef = useRef(false);
-  const onBackRef = useRef(onBackButton);
-
-  useEffect(() => {
-    onBackRef.current = onBackButton;
-  }, [onBackButton]);
-
-  useEffect(() => {
-    // Guard the push itself (not just this effect running once) so that React
-    // Strict Mode's dev-time mount -> cleanup -> mount double-invocation never
-    // pushes twice. `pushedRef` survives that cycle; only push the first time.
-    if (!pushedRef.current) {
-      history.pushState({ overlay: true }, "", "?lore");
-      pushedRef.current = true;
-    }
-
-    function onPopState() {
-      if (!pushedRef.current) return;
-      pushedRef.current = false;
-      onBackRef.current();
-    }
-
-    window.addEventListener("popstate", onPopState);
-    // No history.back() safety net here: under Strict Mode this cleanup also
-    // runs for the throwaway first invocation, and calling history.back() there
-    // fires a real popstate that the second (real) listener picks up, closing
-    // the overlay immediately after it opens. An abrupt unmount (e.g. logout)
-    // can leave an inert "?lore" in history instead — harmless, since nothing
-    // reads that param on mount.
-    return () => {
-      window.removeEventListener("popstate", onPopState);
-    };
-  }, []);
-
-  return useCallback(() => {
-    if (pushedRef.current) {
-      pushedRef.current = false;
-      history.back();
-    }
-  }, []);
 }
 
 const SWIPE_COMMIT_RATIO = 0.3;

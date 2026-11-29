@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 
 import type { ContentItem } from "@/lib/content";
 import type { ViewingIndex } from "@/lib/engine/state";
-import { useDialogBehavior, useHistoryClose, usePrefersReducedMotion, useSwipeToDismiss } from "@/lib/use-motion";
+import { useDialogBehavior, usePrefersReducedMotion, useSwipeToDismiss } from "@/lib/use-motion";
 import { LORE_SCENES, type LoreChapterId, type LoreSceneProps } from "@/components/nexus/lore-scenes";
 
 type Tone = "mcu" | "optional" | "xmen" | "street" | "doomsday";
@@ -119,25 +119,33 @@ function mergeRefs<T>(...refs: Array<Ref<T> | undefined>): RefCallback<T> {
   };
 }
 
+/**
+ * The guide is open while `open` is true (the URL has `view=lore`, package 2.5). When it turns
+ * false (Back, or the app closing it) the guide plays its exit animation and then calls `onExit`.
+ * Its own close controls only ask: `onClose` changes the URL, which turns `open` false.
+ */
 export function LoreExperience({
+  open,
   viewing,
   doomsdayPercent,
   remainingSeconds,
   daysLeft,
   nextUp,
   onOpenItem,
+  onClose,
   onExit,
 }: {
+  open: boolean;
   viewing: ViewingIndex;
   doomsdayPercent: number;
   remainingSeconds: number;
   daysLeft: number;
   nextUp?: ContentItem;
   onOpenItem: (item: ContentItem) => void;
+  onClose: () => void;
   onExit: () => void;
 }) {
   const [activeChapterIndex, setActiveChapterIndex] = useState(0);
-  const [closing, setClosing] = useState(false);
   const [showSwipeHint, setShowSwipeHint] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -146,13 +154,10 @@ export function LoreExperience({
   const beatElsRef = useRef(new Map<string, HTMLElement>());
   const beatMetricsRef = useRef<{ chapter: number; beat: number; center: number }[]>([]);
 
-  const consumeHistoryEntry = useHistoryClose(() => setClosing(true));
+  const closing = !open;
   const requestClose = useCallback(() => {
-    setClosing((current) => {
-      if (!current) consumeHistoryEntry();
-      return true;
-    });
-  }, [consumeHistoryEntry]);
+    if (open) onClose();
+  }, [open, onClose]);
 
   const dialogRef = useDialogBehavior(requestClose);
   const swipeRef = useSwipeToDismiss<HTMLElement>(requestClose);
@@ -302,13 +307,8 @@ export function LoreExperience({
     el?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
   }
 
-  const handleOpenItem = useCallback(
-    (item: ContentItem) => {
-      requestClose();
-      onOpenItem(item);
-    },
-    [requestClose, onOpenItem],
-  );
+  // Opening a title replaces `view=lore` in the URL with the title, which closes the guide too.
+  const handleOpenItem = useCallback((item: ContentItem) => onOpenItem(item), [onOpenItem]);
 
   const sceneData: SceneData = useMemo(
     () => ({ viewing, doomsdayPercent, remainingSeconds, daysLeft, nextUp, onOpenItem: handleOpenItem }),

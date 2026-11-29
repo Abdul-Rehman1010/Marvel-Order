@@ -28,6 +28,7 @@ import {
 import { createRemoteGateway, type LoadResult } from "@/lib/client/gateway";
 import { isTitlePending } from "@/lib/client/outbox";
 import { useProgress, type DispatchResult, type SyncEvent } from "@/lib/client/use-progress";
+import { useUrlState } from "@/lib/client/use-url-state";
 import type { Action } from "@/lib/engine/reducer";
 import {
   EMPTY_STATE,
@@ -137,14 +138,21 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   const now = hydrated ? clientNow : serverNow;
   const [databaseMode, setDatabaseMode] = useState(signedIn?.databaseMode ?? "TIMELINE VAULT");
   const [loading, setLoading] = useState(!firstSession);
-  const [universe, setUniverse] = useState<Universe>("mcu");
   const [requirementFilter, setRequirementFilter] = useState<RequirementFilter>("all");
   const [formatFilter, setFormatFilter] = useState<FormatFilter>("all");
   const [progressFilter, setProgressFilter] = useState<ProgressFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [selected, setSelected] = useState<ContentItem | null>(null);
-  const [loreOpen, setLoreOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
+  // The tab, the open drawer and the full-screen views live in the URL (2.5, src/lib/client/use-url-state.ts),
+  // so Back closes them and a link can open them.
+  const url = useUrlState();
+  const { universe, selectUniverse: showUniverse, open: openInUrl, close: closeOverlay, clear: clearOverlays } = url;
+  const selected = url.title;
+  const accountOpen = url.view === "account";
+  const catchUpOpen = url.view === "catchup";
+  // The lore guide stays mounted after `view=lore` leaves the URL, until its exit animation ends.
+  const loreRequested = url.view === "lore";
+  const [loreOpen, setLoreMounted] = useState(loreRequested);
+  if (loreRequested && !loreOpen) setLoreMounted(true);
   const [hasRecoveryCode, setHasRecoveryCode] = useState(signedIn?.hasRecoveryCode ?? true);
   // Shown on the sign-in screen after the account panel signs this device out.
   const [signedOutNotice, setSignedOutNotice] = useState("");
@@ -156,8 +164,8 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   const [pendingUnwatch, setPendingUnwatch] = useState<PendingUnwatch | null>(null);
   /** A title waiting for the user to confirm the skip. */
   const [pendingSkip, setPendingSkip] = useState<ContentItem | null>(null);
-  /** The catch-up wizard (2.3), open when set: where it starts, and why the last attempt was not saved. */
-  const [catchUp, setCatchUp] = useState<{ draft: CatchUpDraft; failure: CatchUpFailure | null } | null>(null);
+  /** The catch-up wizard (2.3, open while the URL has `view=catchup`): where it starts, and why the last attempt was not saved. */
+  const [catchUp, setCatchUp] = useState<{ draft: CatchUpDraft; failure: CatchUpFailure | null }>({ draft: EMPTY_CATCH_UP, failure: null });
   // The last catch-up sent, so the wizard can come back if the server refuses it after it closed.
   const lastCatchUpRef = useRef<{ action: Action; draft: CatchUpDraft } | null>(null);
   // "How it works" swaps the wizard for the lore guide; the wizard returns when the guide closes.
@@ -369,6 +377,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   /** Opens the catch-up wizard (2.3), fresh or from where it was left. */
   function openCatchUp(draft: CatchUpDraft = EMPTY_CATCH_UP, failure: CatchUpFailure | null = null) {
     setCatchUp({ draft, failure });
+    openInUrl({ view: "catchup" });
   }
 
   /**
@@ -383,22 +392,24 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
       return { code, message, contentId, missingId };
     }
     lastCatchUpRef.current = { action, draft };
-    setCatchUp(null);
+    closeOverlay();
     return null;
   }
 
   /** "How it works": the lore guide, then back to the wizard where it was left. */
   function catchUpHowItWorks(draft: CatchUpDraft) {
     catchUpAfterLoreRef.current = draft;
-    setCatchUp(null);
-    setLoreOpen(true);
+    openInUrl({ view: "lore" });
   }
 
+  /** The lore guide finished its exit animation (`view=lore` has already left the URL). */
   function closeLore() {
-    setLoreOpen(false);
+    setLoreMounted(false);
     const draft = catchUpAfterLoreRef.current;
-    if (draft) {
-      catchUpAfterLoreRef.current = null;
+    catchUpAfterLoreRef.current = null;
+    // Back to the wizard, unless the guide was left for something else (a title it opened).
+    const params = new URLSearchParams(window.location.search);
+    if (draft && !params.has("title") && !params.has("view")) {
       openCatchUp(draft);
     }
   }
@@ -414,10 +425,9 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
       const lost = sent ? [event.rejected, ...event.removed].find((dropped) => dropped.entry.action === sent.action) : undefined;
       if (sent && lost) {
         lastCatchUpRef.current = null;
-        setSelected(null);
         setPendingUnwatch(null);
         setPendingSkip(null);
-        setAccountOpen(false);
+        // Replaces an open drawer or account panel in the URL.
         openCatchUp({ ...sent.draft, step: "review" }, lost.failure);
       }
     } else if (event.type === "confirm-required") {
@@ -426,11 +436,9 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
       const item = action.type === "unwatch" ? CONTENT_BY_ID.get(action.contentId) : undefined;
       if (action.type === "unwatch" && item) requestUnwatch(item, action.episode, event.cleared, action.restoreSkip);
     } else {
-      setSelected(null);
-      setAccountOpen(false);
+      clearOverlays();
       setPendingUnwatch(null);
       setPendingSkip(null);
-      setCatchUp(null);
       setUser(null);
       setSignedOutNotice(
         event.lost
@@ -443,8 +451,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
 
   /** The account panel signed this device out (sign out everywhere, or the account was deleted). */
   function handleSignedOutByPanel(message: string) {
-    setAccountOpen(false);
-    setSelected(null);
+    clearOverlays();
     setUser(null);
     store.reset(EMPTY_STATE);
     setSignedOutNotice(message);
@@ -459,6 +466,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
     try {
       const response = await request("/api/auth/logout", { method: "POST" });
       if (!response.ok) throw new Error("Logout failed");
+      clearOverlays();
       setUser(null);
       store.reset(EMPTY_STATE);
     } catch {
@@ -488,17 +496,25 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
     };
   }, [user, nextRequired, universe, requirementFilter, formatFilter, progressFilter, searchQuery]);
 
-  const selectUniverse = useCallback((nextUniverse: Universe) => {
-    setUniverse(nextUniverse);
+  const resetArchiveView = useCallback(() => {
     setRequirementFilter("all");
     setFormatFilter("all");
     setProgressFilter("all");
     setSearchQuery("");
   }, []);
 
+  const selectUniverse = useCallback((nextUniverse: Universe) => {
+    showUniverse(nextUniverse);
+    resetArchiveView();
+  }, [showUniverse, resetArchiveView]);
+
+  /** Opens a title's drawer from the archive (its card is on the current tab). */
+  const openTitle = useCallback((item: ContentItem) => openInUrl({ title: item }), [openInUrl]);
+
+  /** Opens a title from anywhere (shelf, palette, toasts, lore, prerequisites): its tab, with the filters cleared. */
   function openArchiveItem(item: ContentItem) {
-    selectUniverse(item.universe);
-    setSelected(item);
+    resetArchiveView();
+    openTitle(item);
   }
 
   useEffect(() => {
@@ -509,7 +525,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
     }
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
-      const anotherDialogOpen = Boolean(selected || loreOpen || pendingUnwatch || pendingSkip || accountOpen || catchUp);
+      const anotherDialogOpen = Boolean(selected || loreOpen || pendingUnwatch || pendingSkip || accountOpen || catchUpOpen);
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (anotherDialogOpen) return;
@@ -530,9 +546,9 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
       } else if (event.key === "3") {
         selectUniverse("street");
       } else if (event.key.toLowerCase() === "n") {
-        if (nextRequired) setSelected(nextRequired);
+        if (nextRequired) openTitle(nextRequired);
       } else if (event.key.toLowerCase() === "l") {
-        setLoreOpen(true);
+        openInUrl({ view: "lore" });
       } else if (event.key === "?") {
         setPaletteOpen(true);
       }
@@ -540,7 +556,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [paletteOpen, selected, loreOpen, pendingUnwatch, pendingSkip, accountOpen, catchUp, nextRequired, selectUniverse]);
+  }, [paletteOpen, selected, loreOpen, pendingUnwatch, pendingSkip, accountOpen, catchUpOpen, nextRequired, selectUniverse, openTitle, openInUrl]);
 
   if (loading) return <LoadingScreen />;
   if (loadError) return <main className="loading-screen error-screen"><Zap size={34} /><p className="eyebrow">ARCHIVE LINK INTERRUPTED</p><h1>{loadError}</h1><button className="primary-action" onClick={loadProgress}>Retry connection <ArrowRight size={17} /></button></main>;
@@ -563,8 +579,8 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
         username={user.username}
         hasRecoveryCode={hasRecoveryCode}
         offline={offline}
-        onOpenLore={() => setLoreOpen(true)}
-        onOpenAccount={() => setAccountOpen(true)}
+        onOpenLore={() => openInUrl({ view: "lore" })}
+        onOpenAccount={() => openInUrl({ view: "account" })}
         onOpenSearch={() => setPaletteOpen(true)}
         onLogout={logout}
       />
@@ -594,7 +610,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
           nextRequiredLock={nextRequiredLock}
           universe={universe}
           doomsdayComplete={doomsdayComplete}
-          onOpen={(item) => setSelected(item)}
+          onOpen={openTitle}
         />
         <MultiverseShelf nextByUniverse={nextByUniverse} inProgressSeries={inProgressSeries} viewing={viewing} now={now} onOpenItem={openArchiveItem} />
         </section>
@@ -635,7 +651,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
                 now={now}
                 outOfOrder={outOfOrder.has(item.id)}
                 saving={isTitlePending(progress.pending, item)}
-                onOpen={() => setSelected(item)}
+                onOpen={() => openTitle(item)}
                 onOpenPrerequisite={openArchiveItem}
                 onToggle={toggle}
                 onSkip={requestSkip}
@@ -651,9 +667,11 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
 
       <footer><div className="brand-lockup compact"><div className="brand-mark"><span>D</span></div><div><strong>DOOM FLIX</strong><small>WATCH PROTOCOL</small></div></div><p>Personal viewing archive • Release-order spoiler protection active • Developed by Abdul Rehman Shahid</p><span><Database size={14} /> {CONTENT.length} transmissions indexed</span></footer>
 
-      {selected && <DetailDrawer key={selected.id} item={selected} viewing={viewing} now={now} outOfOrder={outOfOrder.has(selected.id)} pending={progress.pending} onClose={() => setSelected(null)} onOpenPrerequisite={openArchiveItem} onToggle={toggle} onWatchAll={watchAll} onSkip={requestSkip} onUnskip={unskip} watchUrl={watchCatalogue.links.get(normalizeWatchTitle(selected.title))} watchLinksLoaded={watchCatalogue.loaded} />}
+      {selected && <DetailDrawer key={selected.id} item={selected} viewing={viewing} now={now} outOfOrder={outOfOrder.has(selected.id)} pending={progress.pending} onClose={closeOverlay} onOpenPrerequisite={openArchiveItem} onToggle={toggle} onWatchAll={watchAll} onSkip={requestSkip} onUnskip={unskip} watchUrl={watchCatalogue.links.get(normalizeWatchTitle(selected.title))} watchLinksLoaded={watchCatalogue.loaded} />}
       {loreOpen && (
         <LoreExperience
+          open={loreRequested}
+          onClose={closeOverlay}
           viewing={viewing}
           doomsdayPercent={doomsdayStats.percent}
           remainingSeconds={doomsdayStats.remainingRuntime}
@@ -663,13 +681,13 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
           onExit={closeLore}
         />
       )}
-      {catchUp && (
+      {catchUpOpen && (
         <CatchUpWizard
           state={viewingState}
           now={now}
           initial={catchUp.draft}
           failure={catchUp.failure}
-          onClose={() => setCatchUp(null)}
+          onClose={closeOverlay}
           onHowItWorks={catchUpHowItWorks}
           onConfirm={confirmCatchUp}
         />
@@ -681,7 +699,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
           now={now}
           onOpenItem={openArchiveItem}
           onSelectUniverse={selectUniverse}
-          onOpenLore={() => setLoreOpen(true)}
+          onOpenLore={() => openInUrl({ view: "lore" })}
         />
       )}
       {pendingUnwatch && <UnwatchConfirmation pending={pendingUnwatch} onCancel={() => setPendingUnwatch(null)} onConfirm={confirmUnwatch} />}
@@ -700,13 +718,10 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
           databaseMode={databaseMode}
           hasRecoveryCode={hasRecoveryCode}
           request={request}
-          onClose={() => setAccountOpen(false)}
+          onClose={closeOverlay}
           onRecoveryCodeChanged={() => setHasRecoveryCode(true)}
           onSignedOut={handleSignedOutByPanel}
-          onCatchUp={() => {
-            setAccountOpen(false);
-            openCatchUp();
-          }}
+          onCatchUp={() => openCatchUp()}
         />
       )}
       {notice && <div className="toast" role="status" aria-live="polite"><Zap size={16} /> {notice}</div>}

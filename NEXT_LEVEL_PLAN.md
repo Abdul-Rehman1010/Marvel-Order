@@ -420,7 +420,7 @@ Titles in `code` are catalogue ids. "Full account" means every released unit wat
 
 #### 2.5 URL state and the Back button
 - Depends on 2.4. Implement `use-url-state.ts` (§4.6) and move `selected`, `loreOpen`, `universe` and the new overlays onto it. Remove `useHistoryClose`.
-- Acceptance (e2e): `/?u=xmen&title=logan` opens Logan's drawer on the X-Men tab; opening a drawer then pressing Back closes it without leaving the app; on the phone project the same holds for the lore guide; Forward reopens.
+- [x] Acceptance (e2e): `/?u=xmen&title=logan` opens Logan's drawer on the X-Men tab; opening a drawer then pressing Back closes it without leaving the app; on the phone project the same holds for the lore guide; Forward reopens. *(Done 2026-11-29: `tests/e2e/url-state.spec.ts` checks all of it at all three sizes, plus the account panel and catch-up wizard, on the dev server and a production build. See the 2.5 record.)*
 
 #### 2.6 Page top: top bar, "Up next" billboard, status strip
 - Depends on 2.4. This replaces the hero, both stat rows, the "next required checkpoint" panel and the shelf.
@@ -885,7 +885,7 @@ Each package appends here when it is done: what changed, anything that differs f
 - Layout at 1440 / 1366 / 390: first card top 1,325 / 1,325 / 2,184 px (was 1,379 / 1,379 / 2,242); page height 12,585 / 12,607 / 24,024 px; text under 11 px 26 / 26 / 32 nodes (was 29 / 29 / 35); no horizontal overflow. Compare later runs with these numbers.
 - `marvel-vault.db`, `public/watch-links.csv` and `src/lib/watch-links.ts` untouched.
 
-### M2 — Fast start, fast flow (in progress: 2.1, 2.2 and 2.3 done on 2026-11-24; 2.4 on 2026-11-29)
+### M2 — Fast start, fast flow (in progress: 2.1, 2.2 and 2.3 done on 2026-11-24; 2.4 and 2.5 on 2026-11-29)
 
 **2.1 Client progress store: instant ticks, Undo, accurate confirmations** (Opus, 2026-11-24). The unit tests for the queue were written before the store, as §8 asks when this package runs on Opus.
 
@@ -1204,4 +1204,53 @@ Each package appends here when it is done: what changed, anything that differs f
   - `04-drawer-movie` on the phone: the poster is scaled slightly differently and the shot looks the same.
   - Looked at: `02-dashboard-top` at 1440, `13-skip-confirmation` at 1440 and 390, `16-catch-up-pick` at 1440 and `04-drawer-movie` at 390, against the step-B shots.
 - `marvel-vault.db` is unchanged (102,400 bytes, 2026-11-24 11:50). `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched; the server only reads the CSV.
+- Not done on purpose: no commit or push, and the roadmap page is not republished (end of M2).
+
+**2.5 URL state and the Back button** (Opus, 2026-11-29).
+
+*What exists now.*
+- **`src/lib/client/use-url-state.ts`**:
+  - `readUrlState(params)` reads `u`, `title` and `view`. A title shows its own universe's tab whatever `u` says and wins over a view; unknown values are ignored.
+  - `searchWith(search, change)` builds the query string. `mcu` is left out, and parameters the app does not own are kept.
+  - `createUrlNavigator(window)` does the history moves: `selectUniverse`, `open`, `close` and `clear`.
+  - `useUrlState()` wraps them around `useSearchParams()`.
+  - Every view the plan names is accepted (`lore`, `stats`, `plan`, `map`, `wrapped`, `account`, `catchup`). Today the shell shows `lore`, `account` and `catchup` (gap C27).
+- **History rules** (as §4.6, made exact):
+  - Opening a drawer or view from the plain dashboard pushes one entry, marked `doomflixOverlay` in `history.state`. If the title is on another tab, the tab is switched on the entry below first, so closing returns to that tab as before.
+  - Opening while something is open replaces it, so one Back always closes.
+  - Closing from the UI goes Back when the entry is marked, and otherwise strips the parameter in place. A link opened straight onto a title never leaves the app that way.
+  - Switching tab replaces the entry.
+  - Signing out clears the parameters in place.
+  - Next.js's own keys (`__NA`, `__PRIVATE_NEXTJS_INTERNALS_TREE`) are stripped from the state handed back: with them, Next.js treats the call as its own and does not update `useSearchParams`. It adds them back itself (`node_modules/next/dist/client/components/app-router.js`).
+- **No `<Suspense>` boundary** (gap D19). Since 2.4 step C the page is rendered per request, so `useSearchParams()` has the parameters during the server render. `/?u=xmen&title=logan` arrives as HTML with Logan's drawer open on the X-Men tab, and it hydrates without warnings.
+- **The shell** (`nexus-app.tsx`): `universe`, `selected`, `loreOpen`, `accountOpen` and the wizard's open state come from the URL.
+  - The wizard keeps its draft and last failure in component state.
+  - `selectUniverse` still clears the filters.
+  - Opening a title from the shelf, palette, toasts, lore guide or a prerequisite still clears them too (`openArchiveItem`). Opening one from its card or with "N" does not (`openTitle`).
+  - A refused catch-up replaces whatever drawer or panel is open with `view=catchup` at Review, as before.
+- **The lore guide** (`lore-experience.tsx`) takes `open` and `onClose`.
+  - It plays its exit animation when `open` turns false, whether from Back or from its own controls, which only call `onClose`. It then calls `onExit`, and the shell unmounts it.
+  - Opening a title from the guide replaces `view=lore` with the title, so the guide closes and one Back closes the drawer.
+  - After "How it works" the wizard comes back only if nothing else was opened from the guide.
+- **`useHistoryClose` is removed** from `src/lib/use-motion.ts`, and with it the hard-coded `?lore` entry.
+- **Not in the URL, as the plan lists:** the un-watch and skip confirmations and the command palette (gap C26). A title opened from inside a drawer on another tab closes back to the first tab (gap C25).
+
+*Tests.*
+- `tests/unit/url-state.test.ts` (13), on a fake window whose history behaves like a browser's:
+  - reading the URL (defaults, a title picks its tab, unknown values ignored);
+  - building the query string;
+  - every history move: push and mark, tab switched below, replace while open, Back on a marked entry, strip on a link, tab replace, sign-out clear, nothing to close;
+  - Next.js's keys stripped.
+- `tests/e2e/url-state.spec.ts` (4 tests × 3 sizes):
+  - **Deep link:** `/?u=xmen&title=logan` opens on X-Men, server-rendered with no hydration warnings. Closing strips the title and keeps X-Men. `/?title=logan` alone picks X-Men; unknown values show the plain dashboard.
+  - **Drawer:** opened from a card, it adds one history entry. Back closes it and stays in the app; Forward reopens; its Close goes Back too. Tab clicks add no entries. Logan opened from the palette while on MCU closes back to X-Men.
+  - **Lore guide:** the same Back / Forward / own-button checks, at every size including the phone.
+  - **Views:** the account panel is `view=account`. Its "Catch up" replaces it with `view=catchup`, and one Back closes both.
+
+**Verification after 2.5, 2026-11-29** (scratch databases only):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 333 passed (320 + 13); `npm run build`: OK.
+- `npx playwright test --timeout=240000`: 93 passed on the dev server (81 + 12) and 93 on a production build (`next start` through a temporary config in `.tmp/`, deleted afterwards).
+- Layout, unchanged: first card top 1,325 / 1,325 / 2,184 px; page height 12,585 / 12,607 / 24,058 px; text under 11 px 26 / 26 / 32 nodes; no horizontal overflow.
+- Screenshots: all 51 compared with the run after 2.4 step C. 25 are identical; the rest differ only in the operator's name, the countdown, the recovery code and the blurred backdrop behind dialogs. Looked at: `11-unwatch-confirmation` at 390 against the 2.4 shot.
+- `marvel-vault.db` was not used by any run of this package (every run used `.tmp/`). Its modification time is now 2026-11-29 23:30:01, same size: that was before this package ran any app code, two minutes before the owner's commit `5eb3628` "2.4", most likely a local run of the app without `TURSO_DATABASE_URL` (gap G11). The file was not opened to check. `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched.
 - Not done on purpose: no commit or push, and the roadmap page is not republished (end of M2).
