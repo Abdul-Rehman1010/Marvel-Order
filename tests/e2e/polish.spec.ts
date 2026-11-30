@@ -23,12 +23,12 @@ test("dashboard: no leftover captions or dead buttons, credit in the footer", as
   await useOwnClientIp(page, testInfo);
   await signInAndOpenDashboard(page, testInfo);
 
-  // Watched cards no longer say "Ready to watch"; the strip is only for locked titles.
+  // Watched cards no longer say "Ready to watch"; a lock shows only on locked titles (2.7: "Needs …").
   const watched = page.locator("#timeline-item-iron-man");
-  await expect(watched.getByRole("button", { name: "Watched", exact: true })).toBeVisible();
-  await expect(watched.locator(".card-availability")).toHaveCount(0);
+  await expect(watched.locator(".card-state.watched")).toBeVisible();
+  await expect(watched.locator(".card-state.locked")).toHaveCount(0);
   await expect(page.getByText("Ready to watch")).toHaveCount(0);
-  await expect(page.locator("#timeline-item-endgame .card-availability")).toContainText("Locked");
+  await expect(page.locator("#timeline-item-endgame .card-state.locked")).toContainText("Needs");
 
   // No "SYNCED" under the rings, no "+ 0 specials", no inert top-bar buttons.
   await expect(page.getByText("SYNCED", { exact: true })).toHaveCount(0);
@@ -46,10 +46,13 @@ test("dashboard: no leftover captions or dead buttons, credit in the footer", as
   await expect(page.locator(".developer-carousel")).toHaveCount(0);
   await expect(page.locator("footer")).toContainText("Developed by Abdul Rehman Shahid");
 
-  // The filter rows are named groups.
+  // The filter rows are named groups (on phones, inside the Filters sheet since 2.7).
+  const filtersButton = page.locator(".filters-button");
+  if (await filtersButton.isVisible()) await filtersButton.click();
   for (const name of ["Filter by Doomsday necessity", "Filter by format", "Filter by viewing progress"]) {
     await expect(page.getByRole("group", { name })).toBeVisible();
   }
+  if (await page.getByRole("dialog", { name: "Filters" }).isVisible()) await page.keyboard.press("Escape");
 
   expect(cspViolations, "Content Security Policy violations").toEqual([]);
 });

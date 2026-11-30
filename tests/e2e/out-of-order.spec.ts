@@ -2,7 +2,7 @@ import { createClient } from "@libsql/client";
 import { expect, test } from "./fixtures";
 
 import { E2E_DATABASE_URL } from "../../playwright.config";
-import { signUpViaApi, uniqueUsername, useOwnClientIp, waitForSync } from "./helpers";
+import { removeWatched, signUpViaApi, uniqueUsername, useOwnClientIp, waitForSync } from "./helpers";
 
 /**
  * Before package 1.3 an un-watch could leave rows behind for titles whose prerequisite was no
@@ -37,13 +37,12 @@ test("progress left out of order is labelled and can be removed", async ({ page 
   const hulk = page.locator("#timeline-item-incredible-hulk");
   await expect(hulk.getByText("Watched out of order")).toBeVisible();
 
-  // The movie card: its "Watched" control is enabled although the title is locked.
-  const hulkToggle = hulk.getByRole("button", { name: "Watched", exact: true });
-  await expect(hulkToggle).toBeEnabled();
-  await hulkToggle.click();
+  // The movie card: its watched status can be removed from the card menu although the title is locked.
+  await removeWatched(page, "incredible-hulk");
   await expect(hulk.getByText("Watched out of order")).toBeHidden();
-  await expect(hulk.getByText("Locked", { exact: true })).toBeVisible();
-  await expect(hulk.getByRole("button", { name: "Complete prerequisite" })).toBeDisabled();
+  // Locked again, pointing at what it needs; nothing to mark.
+  await expect(hulk.getByRole("button", { name: "Needs Iron Man" })).toBeVisible();
+  await expect(hulk.getByRole("button", { name: "Mark watched" })).toHaveCount(0);
 
   // The series: card label, drawer notice, and an episode row that can be un-ticked.
   await page.getByRole("tab", { name: "Street-Level saga" }).click();

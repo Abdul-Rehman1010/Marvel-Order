@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-import { accountMenuButton, logOut, TEST_PASSWORD, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations } from "./helpers";
+import { accountMenuButton, logOut, removeWatched, TEST_PASSWORD, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations, watchedState } from "./helpers";
 
 test("sign up, mark Iron Man, reload, un-watch, sign out", async ({ page }, testInfo) => {
   await useOwnClientIp(page, testInfo);
@@ -40,16 +40,17 @@ test("sign up, mark Iron Man, reload, un-watch, sign out", async ({ page }, test
   // Mark Iron Man watched.
   const ironMan = () => page.locator("#timeline-item-iron-man");
   await ironMan().getByRole("button", { name: "Mark watched", exact: true }).click();
-  await expect(ironMan().getByRole("button", { name: "Watched", exact: true })).toBeVisible();
+  await expect(watchedState(page, "iron-man")).toHaveText(/^Watched · /);
 
   // A reload fetches progress from the server again, so this proves it was saved (the tick shows
   // at once and is saved in the background, so wait for that first).
   await waitForSync(page);
   await page.reload();
-  await expect(ironMan().getByRole("button", { name: "Watched", exact: true })).toBeVisible();
+  await expect(watchedState(page, "iron-man")).toBeVisible();
 
-  // Un-watch it (nothing watched depends on it, so no confirmation appears) and confirm that persists too.
-  await ironMan().getByRole("button", { name: "Watched", exact: true }).click();
+  // Un-watch it from the card menu (nothing watched depends on it, so no confirmation appears) and
+  // confirm that persists too.
+  await removeWatched(page, "iron-man");
   await expect(ironMan().getByRole("button", { name: "Mark watched", exact: true })).toBeVisible();
   await waitForSync(page);
   await page.reload();

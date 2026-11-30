@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import type { Page, TestInfo } from "@playwright/test";
 
-import { markWatchedViaApi, signUpViaApi, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations, type SeedStep } from "./helpers";
+import { markWatchedViaApi, removeWatched, signUpViaApi, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations, type SeedStep } from "./helpers";
 
 /**
  * Package 2.1: a tick shows at once and is saved in the background (one request at a time, in
@@ -12,7 +12,8 @@ import { markWatchedViaApi, signUpViaApi, uniqueUsername, useOwnClientIp, waitFo
 
 const card = (page: Page, id: string) => page.locator(`#timeline-item-${id}`);
 const markButton = (page: Page, id: string) => card(page, id).getByRole("button", { name: "Mark watched", exact: true });
-const watchedButton = (page: Page, id: string) => card(page, id).getByRole("button", { name: "Watched", exact: true });
+// A watched title's state row (2.7); un-watching goes through the card menu.
+const watchedButton = (page: Page, id: string) => card(page, id).locator(".card-state.watched");
 const movie = (contentId: string): SeedStep => ({ contentId, episode: -1 });
 
 async function openDashboard(page: Page, testInfo: TestInfo, seed: SeedStep[] = []) {
@@ -109,18 +110,18 @@ test("un-watching asks only when later progress would go with it, and lists exac
   const confirmation = page.getByRole("alertdialog", { name: "Remove later progress too?" });
 
   // Nothing watched depends on The Incredible Hulk: no question.
-  await watchedButton(page, "incredible-hulk").click();
+  await removeWatched(page, "incredible-hulk");
   await expect(markButton(page, "incredible-hulk")).toBeVisible();
   await expect(confirmation).toHaveCount(0);
 
   // Watch it again; now un-watching Iron Man takes The Incredible Hulk with it, and only that.
   await markButton(page, "incredible-hulk").click();
-  await watchedButton(page, "iron-man").click();
+  await removeWatched(page, "iron-man");
   await expect(confirmation).toBeVisible();
   await expect(confirmation.getByRole("listitem")).toHaveText(["The Incredible Hulk"]);
   await confirmation.getByRole("button", { name: "Yes, remove all" }).click();
   await expect(markButton(page, "iron-man")).toBeVisible();
-  await expect(card(page, "incredible-hulk").getByRole("button", { name: "Complete prerequisite" })).toBeVisible();
+  await expect(card(page, "incredible-hulk").getByRole("button", { name: "Needs Iron Man" })).toBeVisible();
 
   // A series: un-watching episode 2 of the four watched also takes episodes 3 and 4.
   await page.getByRole("tab", { name: "Street-Level saga" }).click();
@@ -147,7 +148,7 @@ test("when another device added progress, the confirmation comes back with the s
   await markWatchedViaApi(page.request, [movie("incredible-hulk")]);
 
   // As far as this page knows, nothing depends on Iron Man, so it does not ask...
-  await watchedButton(page, "iron-man").click();
+  await removeWatched(page, "iron-man");
   // ...but the server refuses to clear what it was not told about, and the question comes back.
   const confirmation = page.getByRole("alertdialog", { name: "Remove later progress too?" });
   await expect(confirmation).toBeVisible();
@@ -198,7 +199,7 @@ test("a change the server refuses is undone on screen and named in a message", a
   await expect(page.locator(".toast")).toContainText("Couldn't save: The Incredible Hulk — needs Iron Man.");
   // The screen now shows what the server has.
   await expect(markButton(page, "iron-man")).toBeVisible();
-  await expect(card(page, "incredible-hulk").getByRole("button", { name: "Complete prerequisite" })).toBeVisible();
+  await expect(card(page, "incredible-hulk").getByRole("button", { name: "Needs Iron Man" })).toBeVisible();
   await waitForSync(page);
   expect(await savedKeys(page)).toEqual([]);
 });

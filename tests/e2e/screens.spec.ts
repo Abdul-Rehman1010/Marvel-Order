@@ -14,7 +14,7 @@ import path from "node:path";
 import { expect, test } from "./fixtures";
 import type { Page, TestInfo } from "@playwright/test";
 
-import { accountMenuButton, markWatchedViaApi, openAccountPanel, settle, signUpViaApi, TEST_PASSWORD, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations } from "./helpers";
+import { accountMenuButton, chooseFilter, markWatchedViaApi, openAccountPanel, openPhase, removeWatched, settle, signUpViaApi, TEST_PASSWORD, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations } from "./helpers";
 
 const SEED = [
   // Nine MCU films, in release order.
@@ -103,6 +103,14 @@ function shotWriter(testInfo: TestInfo) {
   };
 }
 
+/** Scrolls so the archive toolbar and the first titles under it are in view. */
+async function scrollToArchive(page: Page) {
+  await page.evaluate(() => {
+    const top = document.querySelector("#timeline-panel")!.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo(0, Math.max(0, top - 190));
+  });
+}
+
 async function closeDialogWithEscape(page: Page, name: string | RegExp) {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name })).toBeHidden();
@@ -126,7 +134,9 @@ test("baseline screenshots and layout numbers", async ({ page }, testInfo) => {
   await markWatchedViaApi(page.request, SEED);
   await page.goto("/");
   await expect(page.locator(".timeline-card").first()).toBeVisible();
-  await expect(page.locator("#timeline-item-winter-soldier").getByRole("button", { name: "Watched", exact: true })).toBeVisible();
+  await expect(page.locator("#timeline-item-winter-soldier .card-state.watched")).toBeVisible();
+  // Phase One is all watched, so it starts collapsed (package 2.7).
+  await expect(page.getByRole("button", { name: /^Phase One ·/ })).toHaveAttribute("aria-expanded", "false");
 
   // 2. Dashboard top.
   await expectNoHorizontalOverflow(page, "dashboard");
@@ -141,12 +151,8 @@ test("baseline screenshots and layout numbers", async ({ page }, testInfo) => {
   );
   expect(metrics.firstCardTop, "the archive has a first card").toBeGreaterThan(0);
 
-  // 3. Archive: scroll so the first row of cards is in view.
-  await page.locator("#timeline-panel").scrollIntoViewIfNeeded();
-  await page.evaluate(() => {
-    const top = document.querySelector(".archive-heading")!.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo(0, top - 80);
-  });
+  // 3. Archive: scroll so the toolbar and the first row of cards are in view.
+  await scrollToArchive(page);
   await expectNoHorizontalOverflow(page, "archive");
   await shots.take(page, "03-archive");
 
@@ -204,8 +210,10 @@ test("baseline screenshots and layout numbers", async ({ page }, testInfo) => {
   await closeDialogWithEscape(page, username);
 
   // 11. Un-watch confirmation (package 2.1): Iron Man has eight later films watched, which would go with it.
+  // Its phase is folded, and un-watching is in the card menu (2.7).
   await page.getByRole("tab", { name: "MCU timeline" }).click();
-  await page.locator("#timeline-item-iron-man").getByRole("button", { name: "Watched", exact: true }).click();
+  await openPhase(page, "Phase One");
+  await removeWatched(page, "iron-man");
   const confirmation = page.getByRole("alertdialog", { name: "Remove later progress too?" });
   await expect(confirmation.getByRole("listitem")).toHaveCount(8);
   await shots.take(page, "11-unwatch-confirmation");
@@ -217,7 +225,7 @@ test("baseline screenshots and layout numbers", async ({ page }, testInfo) => {
   await page.route("**/api/progress", (route) => (route.request().method() === "POST" ? route.abort("internetdisconnected") : route.continue()));
   await page.locator("#timeline-item-guardians-1").getByRole("button", { name: "Mark watched", exact: true }).click();
   await expect(page.getByText("Offline — changes will sync")).toBeVisible();
-  await expect(page.locator("#timeline-item-guardians-1 .card-action")).toHaveAttribute("data-saving", "true");
+  await expect(page.locator("#timeline-item-guardians-1 .card-state")).toHaveAttribute("data-saving", "true");
   await shots.take(page, "12-offline-tick");
   await page.unroute("**/api/progress");
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
@@ -279,6 +287,34 @@ test("baseline screenshots and layout numbers", async ({ page }, testInfo) => {
   await strip.scrollIntoViewIfNeeded();
   await shots.take(page, "19-status-details");
   await page.keyboard.press("Escape");
+
+  // 20-21. The other two view modes (package 2.7), from the toolbar's view switch.
+  const views = page.getByRole("group", { name: "View mode" });
+  await views.getByRole("button", { name: "Compact" }).click();
+  await expect(page.locator(".timeline-row").first()).toBeVisible();
+  await scrollToArchive(page);
+  await expectNoHorizontalOverflow(page, "compact view");
+  await shots.take(page, "20-compact");
+  await views.getByRole("button", { name: "Posters" }).click();
+  await expect(page.locator(".timeline-poster").first()).toBeVisible();
+  await scrollToArchive(page);
+  await expectNoHorizontalOverflow(page, "poster view");
+  await shots.take(page, "21-posters");
+  await views.getByRole("button", { name: "Cards" }).click();
+  await expect(page.locator(".timeline-card").first()).toBeVisible();
+
+  // 22. Filters: on phones in a sheet behind "Filters" (with "Movies" pressed), elsewhere in the toolbar.
+  await chooseFilter(page, "Filter by format", "Movies");
+  const filtersButton = page.locator(".filters-button");
+  if (await filtersButton.isVisible()) {
+    await expect(filtersButton).toHaveAccessibleName("Filters, 1 active");
+    await filtersButton.click();
+    await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
+  } else {
+    await scrollToArchive(page);
+  }
+  await shots.take(page, "22-filters");
+  if (await page.getByRole("dialog", { name: "Filters" }).isVisible()) await page.keyboard.press("Escape");
 
   expect(cspViolations, "Content Security Policy violations").toEqual([]);
 });

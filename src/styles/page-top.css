@@ -41,7 +41,7 @@
 
 /* ---- Status strip ---- */
 .page-top { padding-top: 14px; padding-bottom: 0; }
-.page-top + .archive-content .archive-heading { margin-top: 14px; }
+.page-top + .archive-content .archive-toolbar { margin-top: 14px; }
 .status-strip { position: relative; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; }
 .strip-tile { min-width: 0; min-height: 66px; padding: 9px 15px; position: relative; display: flex; align-items: center; gap: 13px; border: 1px solid var(--border); border-radius: 13px; background: linear-gradient(145deg, rgb(19 32 25 / 92%), rgb(13 21 16 / 86%)); }
 .strip-copy { min-width: 0; flex: 1; display: grid; }

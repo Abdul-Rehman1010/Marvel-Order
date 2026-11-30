@@ -68,7 +68,7 @@ test("a new account catches up 'Through Endgame' in under a minute; readiness ju
   const percent = Number((await toast.locator("strong").textContent())?.match(/readiness now (\d+)%/)?.[1]);
   expect(percent).toBeGreaterThan(30);
   await expect(readiness(page)).toHaveText(`${percent}%`);
-  await expect(card(page, "endgame").getByRole("button", { name: "Watched", exact: true })).toBeVisible();
+  await expect(card(page, "endgame").locator(".card-state.watched")).toBeVisible();
   expect(elapsed, "time from the wizard opening to the catch-up being applied").toBeLessThan(60_000);
 
   // Saved as one backfilled batch; a reload shows the same.
@@ -116,9 +116,9 @@ test("the archive prompt and the account panel open the wizard; ticking Hawkeye 
   await expect(wizard).toBeHidden();
 
   await expect(card(page, "iron-man").locator(".skip-chip")).toHaveText("Skipped");
-  await expect(card(page, "endgame").getByRole("button", { name: "Watched", exact: true })).toBeVisible();
+  await expect(card(page, "endgame").locator(".card-state.watched")).toBeVisible();
   await page.getByRole("tab", { name: "Street-Level saga" }).click();
-  await expect(card(page, "hawkeye").getByRole("button", { name: "Season complete" })).toBeVisible();
+  await expect(card(page, "hawkeye").locator(".card-state.watched")).toBeVisible();
   await expect(page.locator(".catchup-prompt")).toHaveCount(0);
   await waitForSync(page);
   const { state } = await (await page.request.get("/api/progress")).json();
@@ -158,7 +158,7 @@ test("if the server refuses a catch-up, the wizard comes back at Review and says
   await signUpViaApi(page.request, username);
   await markWatchedViaApi(page.request, [{ contentId: "iron-man", episode: -1 }]);
   await page.goto("/");
-  await expect(card(page, "iron-man").getByRole("button", { name: "Watched", exact: true })).toBeVisible();
+  await expect(card(page, "iron-man").locator(".card-state.watched")).toBeVisible();
 
   // Another device removes Iron Man; this page still shows it watched, so its catch-up leaves it out.
   const removal = await page.request.post("/api/progress", { data: { action: { type: "unwatch", contentId: "iron-man", episode: -1 } } });

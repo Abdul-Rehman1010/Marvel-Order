@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowDown, ArrowRight, Database, ListChecks, Search, Zap } from "lucide-react";
-import { Fragment, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowRight, Database, ListChecks, Zap } from "lucide-react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import {
   CONTENT,
@@ -26,6 +26,7 @@ import {
 } from "@/lib/client/feedback";
 import { createRemoteGateway, type LoadResult } from "@/lib/client/gateway";
 import { isTitlePending } from "@/lib/client/outbox";
+import { phaseKey, useCollapsedPhases, useViewMode } from "@/lib/client/prefs";
 import { useProgress, type DispatchResult, type SyncEvent } from "@/lib/client/use-progress";
 import { useUrlState } from "@/lib/client/use-url-state";
 import type { Action } from "@/lib/engine/reducer";
@@ -51,13 +52,14 @@ import { LoreExperience } from "@/components/nexus/lore-experience";
 import { AccountPanel } from "@/components/nexus/account-panel";
 import { SkipConfirmation } from "@/components/nexus/skip-confirmation";
 import { CatchUpWizard, type CatchUpFailure } from "@/components/nexus/catch-up-wizard";
+import { ArchiveList, isPhaseCollapsed, satisfiedPhases } from "@/components/nexus/archive-list";
 import { ArchiveToolbar, type FormatFilter, type ProgressFilter, type RequirementFilter } from "@/components/nexus/archive-toolbar";
 import { AuthScreen } from "@/components/nexus/auth-screen";
+import { watchedDates } from "@/components/nexus/card-state";
 import { DetailDrawer } from "@/components/nexus/detail-drawer";
 import { LoadingScreen } from "@/components/nexus/loading-screen";
 import { StatusStrip } from "@/components/nexus/status-strip";
 import { UpNextHero } from "@/components/nexus/up-next-hero";
-import { TimelineCard } from "@/components/nexus/timeline-card";
 import { Topbar } from "@/components/nexus/topbar";
 import type { NexusApiRequest, PendingUnwatch } from "@/components/nexus/types";
 import { UniverseSwitch } from "@/components/nexus/universe-switch";
@@ -183,6 +185,11 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   // public/watch-links.csv, read and parsed on the server (2.4 step C).
   const [watchCatalogue] = useState(() => ({ links: new Map(initial.watchLinks.links), loaded: true }));
   const [paletteOpen, setPaletteOpen] = useState(false);
+  // The phone filter sheet (2.7); kept here so the keyboard shortcuts know a dialog is open.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  // Per-device view preferences (2.7, src/lib/client/prefs.ts): the defaults until hydration.
+  const [viewMode, setViewMode] = useViewMode();
+  const [collapsedPhases, setPhaseCollapsed] = useCollapsedPhases();
   const [nextCardVisible, setNextCardVisible] = useState(true);
   const searchInputRef = useRef<HTMLInputElement>(null);
   useGlassSpotlight();
@@ -263,7 +270,19 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
     if (progressFilter === "skipped") return isSkipped(item, viewing);
     return true;
   }).filter((item) => item.title.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()));
+  // A filter or search shows every phase open, whatever is collapsed (2.7).
+  const filtering = requirementFilter !== "all" || formatFilter !== "all" || progressFilter !== "all" || searchQuery.trim() !== "";
+  // Phases whose titles are all watched or skipped start collapsed. "Start": taken when the tab is
+  // shown (or the account changes), not live, so a phase does not fold away under the title just
+  // marked. The server and the first client render compute it from the same state.
+  const startCollapsedKey = `${user?.id ?? ""}:${universe}`;
+  const [startCollapsed, setStartCollapsed] = useState(() => ({ key: startCollapsedKey, phases: satisfiedPhases(universe, items, viewing) }));
+  if (startCollapsed.key !== startCollapsedKey) setStartCollapsed({ key: startCollapsedKey, phases: satisfiedPhases(universe, items, viewing) });
+  // When each title was watched, for "Watched · {date}" on its card.
+  const watchedOn = useMemo(() => watchedDates(viewingState.rows), [viewingState]);
   const nextRequired = items.find((item) => item.required && isOutstanding(item, viewing));
+  // The next title sits in a phase group that is folded away.
+  const nextFolded = Boolean(nextRequired && !filtering && isPhaseCollapsed(phaseKey(universe, nextRequired.phase), collapsedPhases, startCollapsed.phases));
   const nextByUniverse = useMemo<Partial<Record<Universe, ContentItem>>>(() => ({
     mcu: MCU_CONTENT.find((candidate) => candidate.required && isOutstanding(candidate, viewing)),
     xmen: XMEN_CONTENT.find((candidate) => candidate.required && isOutstanding(candidate, viewing)),
@@ -493,7 +512,8 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
       }
       const target = document.getElementById(`timeline-item-${nextRequired.id}`);
       if (!target) {
-        setNextCardVisible(true);
+        // Filtered out (nothing to jump to), or in a phase the user folded (the pill opens it).
+        setNextCardVisible(!nextFolded);
         return;
       }
       observer = new IntersectionObserver(([entry]) => setNextCardVisible(entry.isIntersecting), { threshold: 0.15 });
@@ -503,7 +523,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
       window.cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [user, nextRequired, universe, requirementFilter, formatFilter, progressFilter, searchQuery]);
+  }, [user, nextRequired, nextFolded, universe, requirementFilter, formatFilter, progressFilter, searchQuery, viewMode]);
 
   const resetArchiveView = useCallback(() => {
     setRequirementFilter("all");
@@ -534,7 +554,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
     }
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
-      const anotherDialogOpen = Boolean(selected || loreOpen || pendingUnwatch || pendingSkip || accountOpen || catchUpOpen);
+      const anotherDialogOpen = Boolean(selected || loreOpen || pendingUnwatch || pendingSkip || accountOpen || catchUpOpen || filtersOpen);
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (anotherDialogOpen) return;
@@ -565,7 +585,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [paletteOpen, selected, loreOpen, pendingUnwatch, pendingSkip, accountOpen, catchUpOpen, nextRequired, selectUniverse, openTitle, openInUrl]);
+  }, [paletteOpen, selected, loreOpen, pendingUnwatch, pendingSkip, accountOpen, catchUpOpen, filtersOpen, nextRequired, selectUniverse, openTitle, openInUrl]);
 
   if (loading) return <LoadingScreen />;
   if (loadError) return <main className="loading-screen error-screen"><Zap size={34} /><p className="eyebrow">ARCHIVE LINK INTERRUPTED</p><h1>{loadError}</h1><button className="primary-action" onClick={loadProgress}>Retry connection <ArrowRight size={17} /></button></main>;
@@ -635,40 +655,50 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
         )}
         <ArchiveToolbar
           universe={universe}
+          shownCount={visibleItems.length}
+          totalCount={items.length}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
           searchInputRef={searchInputRef}
-          requirementFilter={requirementFilter}
-          setRequirementFilter={setRequirementFilter}
-          formatFilter={formatFilter}
-          setFormatFilter={setFormatFilter}
-          progressFilter={progressFilter}
-          setProgressFilter={setProgressFilter}
+          filters={{ requirementFilter, setRequirementFilter, formatFilter, setFormatFilter, progressFilter, setProgressFilter }}
+          viewMode={viewMode}
+          onViewMode={setViewMode}
+          filtersOpen={filtersOpen}
+          onFiltersOpen={setFiltersOpen}
+          onResetFilters={() => {
+            setRequirementFilter("all");
+            setFormatFilter("all");
+            setProgressFilter("all");
+          }}
         />
 
-        <section id="timeline-panel" role="tabpanel" aria-labelledby={`${universe}-tab`} className="timeline-grid">
-          {visibleItems.map((item, visibleIndex) => (
-            <Fragment key={item.id}>
-              {(visibleIndex === 0 || visibleItems[visibleIndex - 1].phase !== item.phase) && <div className="era-heading"><span>{item.phase}</span><i /></div>}
-              <TimelineCard
-                item={item}
-                index={itemIndexById.get(item.id) ?? 0}
-                viewing={viewing}
-                now={now}
-                outOfOrder={outOfOrder.has(item.id)}
-                saving={isTitlePending(progress.pending, item)}
-                onOpen={() => openTitle(item)}
-                onOpenPrerequisite={openArchiveItem}
-                onToggle={toggle}
-                onSkip={requestSkip}
-                onUnskip={unskip}
-                watchUrl={watchCatalogue.links.get(normalizeWatchTitle(item.title))}
-                watchLinksLoaded={watchCatalogue.loaded}
-              />
-            </Fragment>
-          ))}
-          {!visibleItems.length && <div className="empty-state"><Search size={28} /><h3>No transmissions found</h3><p>Try another title or clear the active filters.</p><button onClick={() => { setSearchQuery(""); setRequirementFilter("all"); setFormatFilter("all"); setProgressFilter("all"); }}>Reset archive view</button></div>}
-        </section>
+        <ArchiveList
+          universe={universe}
+          items={items}
+          shown={visibleItems}
+          filtering={filtering}
+          mode={viewMode}
+          viewing={viewing}
+          collapsed={collapsedPhases}
+          startCollapsed={startCollapsed.phases}
+          onCollapse={setPhaseCollapsed}
+          onResetFilters={resetArchiveView}
+          itemProps={(item) => ({
+            item,
+            index: itemIndexById.get(item.id) ?? 0,
+            viewing,
+            now,
+            outOfOrder: outOfOrder.has(item.id),
+            saving: isTitlePending(progress.pending, item),
+            watchedOn: watchedOn.get(item.id),
+            watchUrl: watchCatalogue.links.get(normalizeWatchTitle(item.title)),
+            onOpen: () => openTitle(item),
+            onOpenPrerequisite: openArchiveItem,
+            onToggle: toggle,
+            onSkip: requestSkip,
+            onUnskip: unskip,
+          })}
+        />
       </section>
 
       <footer><div className="brand-lockup compact"><div className="brand-mark"><span>D</span></div><div><strong>DOOM FLIX</strong><small>WATCH PROTOCOL</small></div></div><p>Personal viewing archive • Release-order spoiler protection active • Developed by Abdul Rehman Shahid</p><span><Database size={14} /> {CONTENT.length} transmissions indexed</span></footer>
@@ -732,16 +762,21 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
       )}
       {notice && <div className="toast" role="status" aria-live="polite"><Zap size={16} /> {notice}</div>}
       <ToastStack toasts={delightToasts} onDismiss={dismissDelightToast} onOpenItem={openArchiveItem} onUndo={undoCheckpoint} />
-      {nextRequired && !nextCardVisible && !selected && !loreOpen && !paletteOpen && !accountOpen && (
+      {nextRequired && !nextCardVisible && !selected && !loreOpen && !paletteOpen && !accountOpen && !filtersOpen && (
         <button
           className="jump-pill"
           onClick={() => {
             const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             const phoneLayout = window.matchMedia("(max-width: 580px)").matches;
-            document.getElementById(`timeline-item-${nextRequired.id}`)?.scrollIntoView({
-              behavior: reduceMotion ? "auto" : "smooth",
-              block: phoneLayout ? "start" : "center",
-            });
+            const scroll = () =>
+              document.getElementById(`timeline-item-${nextRequired.id}`)?.scrollIntoView({
+                behavior: reduceMotion ? "auto" : "smooth",
+                block: phoneLayout ? "start" : "center",
+              });
+            if (!nextFolded) return scroll();
+            // Its phase is folded: open it, then scroll once the titles are drawn.
+            setPhaseCollapsed(phaseKey(universe, nextRequired.phase), false);
+            window.requestAnimationFrame(() => window.requestAnimationFrame(scroll));
           }}
         >
           <ArrowDown size={14} /> Next: <span>{nextRequired.title}</span>

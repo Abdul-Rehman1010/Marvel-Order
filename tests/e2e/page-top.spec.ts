@@ -37,7 +37,7 @@ test("marking from the billboard moves it to the next title, and to the next epi
   await expect(billboard(page).getByRole("heading", { level: 2 })).toHaveText("Iron Man");
   await billboard(page).getByRole("button", { name: "Mark Iron Man watched" }).click();
   await expect(billboard(page).getByRole("heading", { level: 2 })).toHaveText("The Incredible Hulk");
-  await expect(card(page, "iron-man").getByRole("button", { name: "Watched", exact: true })).toBeVisible();
+  await expect(card(page, "iron-man").locator(".card-state.watched")).toBeVisible();
   // The same Undo toast as a card tick.
   await expect(page.locator(".delight-toast.checkpoint")).toBeVisible();
 

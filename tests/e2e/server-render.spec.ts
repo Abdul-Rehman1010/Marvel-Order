@@ -52,7 +52,7 @@ test("signed in: the first paint is the dashboard with saved progress, and it hy
     const staticPage = await noScript.newPage();
     await staticPage.goto("/");
     await expect(staticPage.getByRole("heading", { name: /Road to/ })).toBeVisible();
-    await expect(staticPage.locator("#timeline-item-iron-man").getByRole("button", { name: "Watched", exact: true })).toBeVisible();
+    await expect(staticPage.locator("#timeline-item-iron-man .card-state.watched")).toBeVisible();
     await expect(staticPage.locator("#timeline-item-incredible-hulk").getByRole("button", { name: "Mark watched", exact: true })).toBeVisible();
     await expect(staticPage.getByText(LOADING_TEXT)).toHaveCount(0);
   } finally {
@@ -67,7 +67,7 @@ test("signed in: the first paint is the dashboard with saved progress, and it hy
     }).observe(document, { childList: true, subtree: true, characterData: true });
   }, LOADING_TEXT);
   await page.goto("/");
-  await expect(page.locator("#timeline-item-iron-man").getByRole("button", { name: "Watched", exact: true })).toBeVisible();
+  await expect(page.locator("#timeline-item-iron-man .card-state.watched")).toBeVisible();
   // The countdown's digits replace "--" only after hydration, so any mismatch has been reported by now.
   await waitForHydration(page);
   await expect(page.locator(".doom-clock .flap-unit").first()).not.toContainText("-");
@@ -77,7 +77,7 @@ test("signed in: the first paint is the dashboard with saved progress, and it hy
 
   // It is a live app, not just HTML: a tick shows and is saved.
   await page.locator("#timeline-item-incredible-hulk").getByRole("button", { name: "Mark watched", exact: true }).click();
-  await expect(page.locator("#timeline-item-incredible-hulk").getByRole("button", { name: "Watched", exact: true })).toBeVisible();
+  await expect(page.locator("#timeline-item-incredible-hulk .card-state.watched")).toBeVisible();
   await expect(page.locator("main.app-shell")).toHaveAttribute("data-sync", "idle");
 });
 

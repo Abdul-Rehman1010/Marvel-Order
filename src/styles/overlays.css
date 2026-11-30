@@ -93,7 +93,7 @@
 .catchup-help:hover { border-color: var(--accent-static); color: var(--text); }
 /* The prompt above an archive with no progress yet (2.3). */
 .catchup-prompt { margin-top: 42px; padding: 16px 18px; display: flex; align-items: center; gap: 14px; border: 1px solid rgb(168 255 96 / 38%); border-radius: 14px; background: linear-gradient(135deg, rgb(168 255 96 / 9%), var(--base)); }
-.catchup-prompt + .archive-heading { margin-top: 28px; }
+.catchup-prompt + .archive-toolbar { margin-top: 18px; }
 .catchup-prompt > svg { flex: 0 0 auto; color: var(--global); }
 .catchup-prompt > div { min-width: 0; flex: 1; }
 .catchup-prompt strong { font: 700 16px/1.25 var(--display); }

@@ -104,7 +104,8 @@ src/lib/client/      gateway.ts  use-progress.ts  use-url-state.ts  prefs.ts
 src/components/nexus/  (marvel-nexus.tsx was split into this folder in 2.4 step A; the shell is nexus-app.tsx)
 src/styles/          tokens.css base.css topbar.css carousel.css hero.css dashboard.css archive.css overlays.css drawer.css
                      toasts.css palette.css footer.css loading.css auth.css responsive.css lore.css   (split of globals.css, 2.4; imported in this order)
-                     page-top.css   (2.6: billboard, status strip, account menu; imported last)
+                     page-top.css   (2.6: billboard, status strip, account menu)
+                     archive-views.css   (2.7: toolbar, filter sheet, phase headings, cards, compact rows, posters; imported last)
 tests/unit  tests/api  tests/e2e
 scripts/             catalogue-check.mjs  sync-tmdb.mjs  (existing: reset-users.mjs, extract-poster-tints.mjs)
 ```
@@ -448,7 +449,7 @@ Titles in `code` are catalogue ids. "Full account" means every released unit wat
 - **Toolbar** (`archive-toolbar.tsx`, one sticky row): archive title and count · search · Mission, Format and Progress as segmented controls with their labels attached (today the labels float ~350 px from their buttons) · view-mode switch. On phones the filters open in a sheet from a "Filters" button showing the active count.
 - **Phase collapse**: `.era-heading` becomes a button showing "Phase One · 6/6"; phases whose titles are all satisfied start collapsed; state persists per universe and phase; search or any filter ignores collapse.
 - **View modes** (persisted): Cards (above), Compact (56 px rows: status icon, number, title, duration, action), Posters (poster grid with a status overlay; tap opens the drawer).
-- [ ] Acceptance: screenshots of all three modes at three sizes; MCU page height in Cards mode drops by at least 40% from 12,900 px at 1440 px width.
+- [x] Acceptance: screenshots of all three modes at three sizes; MCU page height in Cards mode drops by at least 40% from 12,900 px at 1440 px width. *(Done 2026-12-01: the MCU page in Cards mode is 6,822 px at 1440 with every phase open (47% less) and 6,278 px with the finished Phase One folded (51% less); cards are 170 px tall. `screens.spec.ts` shots 20–22 show Compact, Posters and the filters at all three sizes, and `tests/e2e/archive-views.spec.ts` checks the rest. See the 2.7 record.)*
 
 #### 2.8 Readability pass
 - Raise every font size under 11 px (rules at 8–10.5 px in `globals.css`: brand small text, flap labels, clock caption, ring caption, viewing-path status, lore tags) to at least 11 px, adjusting spacing so nothing clips.
@@ -886,7 +887,7 @@ Each package appends here when it is done: what changed, anything that differs f
 - Layout at 1440 / 1366 / 390: first card top 1,325 / 1,325 / 2,184 px (was 1,379 / 1,379 / 2,242); page height 12,585 / 12,607 / 24,024 px; text under 11 px 26 / 26 / 32 nodes (was 29 / 29 / 35); no horizontal overflow. Compare later runs with these numbers.
 - `marvel-vault.db`, `public/watch-links.csv` and `src/lib/watch-links.ts` untouched.
 
-### M2 — Fast start, fast flow (in progress: 2.1, 2.2 and 2.3 done on 2026-11-24; 2.4 and 2.5 on 2026-11-29; 2.6 on 2026-11-30)
+### M2 — Fast start, fast flow (in progress: 2.1, 2.2 and 2.3 done on 2026-11-24; 2.4 and 2.5 on 2026-11-29; 2.6 on 2026-11-30; 2.7 on 2026-12-01)
 
 **2.1 Client progress store: instant ticks, Undo, accurate confirmations** (Opus, 2026-11-24). The unit tests for the queue were written before the store, as §8 asks when this package runs on Opus.
 
@@ -1335,3 +1336,94 @@ Each package appends here when it is done: what changed, anything that differs f
 - Browser suite (`npx playwright test -c .tmp/playwright.prod.config.ts --timeout=240000`, against a production build): 106 passed, 6 skipped, 2 failed, in 1.6 hours on a heavily loaded machine (`screens.spec.ts` alone took 56 minutes). Both failures were timeouts on phone-390 (the screenshots test waiting for the offline banner, and `skip.spec.ts:37` waiting for hydration), and neither checks Secret Invasion or the counts. Rerun on their own, both passed (screenshots 31 s, skip 2.3 s).
 - Looked at: the Secret Invasion card and its drawer at 1440 px ("Optional · Safe to skip", "Optional entry · excluded from Doomsday readiness", the "Optional transmission" note).
 - `marvel-vault.db` was not used by any command in this change (every run named a `.tmp/` database), but its timestamp moved to 2026-12-01 00:40:52 (102,400 → 110,592 bytes), about 40 seconds after `mcu.ts` was edited, when nothing of this work was running. The likely writer is the owner's own `next dev` (port 3000), which reloads on a source change, so an open tab reloads and can renew its session. The file was not opened to check. The browser tests ran against a production build (`next start`) because that `next dev` holds the dev lock, and it was left alone. `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched. No commit or push.
+
+**2.7 Cards, toolbar, phase collapse, view modes** (Opus, 2026-12-01).
+
+*What exists now.*
+- **One card state for every view** (`src/components/nexus/card-state.ts`). `cardStateOf` decides what a title shows, in this order: watched (out of order too), skipped, locked by a prerequisite, scheduled, an open series, an open film. Cards, compact rows and poster tiles all draw from it, so they cannot disagree.
+- **Cards** (`timeline-card.tsx`, `TimelineCard`): a 96×144 poster, a meta line (number · date · duration · phase), the title (at most two lines), a two-line summary and **one** state row:
+
+  | State | Row |
+  | --- | --- |
+  | Open film or special | **Mark watched** |
+  | Open series | progress bar "4/13" · **Mark E05 watched** · **Open** |
+  | Watched | "Watched · Nov 24, 2026" in muted text, the poster dimmed; "Remove watched status" in the ⋯ menu |
+  | Locked | "Needs {prerequisite}", which opens it |
+  | Scheduled | "Releases {date}" |
+  | Skipped | "Skipped" · **Watch anyway**; Un-skip in the ⋯ menu |
+
+  - The top-right corner holds the Required or Optional badge, "Dev pick", a watch-provider icon when a link exists and the title is open, and the ⋯ menu. The old dashed "Watch link unavailable" bar is gone from cards; the drawer keeps `WatchSource` unchanged (§9.1 stays the owner's).
+  - The menu: "Skip this title" on anything still to do; "Un-skip" on a skipped title (disabled while a watched later title relies on it, with the 2.2 reason under it; `CardMenu` items can now be disabled and carry a note); "Remove watched status" on anything with watched units, which un-watches a film, or a series' first watched episode so the season goes after the usual confirmation.
+  - The date is the latest row not added by a catch-up; a title only caught up reads "Watched earlier". It is formatted in UTC until hydration, then in the viewer's time zone.
+  - Two columns from 901 px, one below. Every card is 170 px tall at 1440 and 1366 (target 190 or less).
+- **Compact** (`TimelineRow`): 56 px rows with a status icon (its name for screen readers), number, title (opens the drawer), duration, the same action in short form ("Mark E05", still named "Mark E05 watched") and the ⋯ menu. On phones the duration and date drop out.
+- **Posters** (`TimelinePoster`): a poster grid (three columns on phones) with the state on top: a check for watched, a lock pattern for locked, "Skipped" or the release date as a pill, a progress bar for a started series, an "Optional" tag, and the title under it. A tap opens the drawer; the button's name carries the state ("Open Iron Man details (Watched)").
+- **Phase groups** (`archive-list.tsx`): each phase is a group whose heading is a button, "Phase One · 6/6" (titles watched or skipped, out of all titles in the phase, whatever the filters show; green when complete).
+  - Phases whose titles are all watched or skipped start collapsed. "Start" is taken literally: the rule is applied when a tab is shown or the account changes, not live, so a phase never folds away under the title just marked (gap C31).
+  - A choice is stored per universe and phase (`doomflix.view.collapsed.v1`) and wins over the default both ways.
+  - Any filter or search shows every phase open, and the headings stop being buttons.
+  - The "Next:" pill opens a folded phase and then scrolls to the title. It also hides while the phone filter sheet is open (it covered the sheet's button).
+- **Toolbar** (`archive-toolbar.tsx`), one sticky row under the top bar:
+  - the archive's name and count ("MCU archive", "60 titles" or "37 of 60 titles");
+  - search;
+  - Mission, Format and Progress as segmented controls, each label inside its own border;
+  - the view switch (Cards, Compact, Posters).
+
+  From 821 to 1,240 px the filters take a second line. At 820 px and below they move into a sheet (a dialog) behind a "Filters" button that shows how many are active. The sheet applies each press at once and has Reset and "Show N titles". On phones the button is an icon with the count, and the archive's name is for screen readers (gap D25).
+- **Preferences** (`src/lib/client/prefs.ts`, as §4.6): `doomflix.view.mode` and `doomflix.view.collapsed.v1` in localStorage behind `useSyncExternalStore`. The server and the first client render use the defaults, and the stored values take over after hydration (gap C30). A write that storage refuses still applies for the visit. Every user of a hook sees a change at once, and another tab's change arrives through the `storage` event.
+- **Styles**: `src/styles/archive-views.css`, imported last, with its own phone rules. The old card, filter and heading rules are deleted from `archive.css` (which keeps only what other screens share) and `responsive.css`. Three one-line rules elsewhere now point at `.archive-toolbar`. A title scrolled to clears the top bar and the sticky toolbar, including the installed app's status bar.
+
+*Decisions beyond the text above* (also in the gaps file as D22–D26 and C30–C31).
+1. On phones only "Optional" keeps its badge, the phase leaves the meta line, and the meta line stays on one line (D22).
+2. Un-skip moved into the card's menu (D23).
+3. "Watched earlier" for titles only caught up (D24).
+4. Short toolbar titles, "Doomsday" for "Necessary for Doomsday", and the sheet up to 820 px (D25).
+5. "Remove watched status" wherever something is watched (D26).
+6. Not done, because the plan's 2.7 text does not ask for them: the per-universe rule line (C28) and hiding the "Next:" pill under the billboard (C29).
+
+*Tests.*
+- `tests/unit/archive-views.test.tsx` (34, jsdom):
+  - every state row and its menu: open film, started series, watched, caught up, out of order (film and series), locked, scheduled, skipped, skipped and blocked, skipped and locked;
+  - the saving dot and the badges;
+  - compact rows and poster tiles: names, short labels, the shared id;
+  - the state precedence, `removableUnit` and `watchedDates`;
+  - phase counts with and without a filter, which phases start folded (a skip counts), stored choices both ways, a folded group, filtering ignoring folds;
+  - preferences: parsing, storage, sharing between hook users, the in-memory fallback;
+  - the toolbar: counts, labels inside their groups, the view switch, the Filters button and the sheet.
+- `tests/e2e/archive-views.spec.ts` (4 tests × 3 sizes):
+  - cards: one state row each; no card taller than 190 px on desktop; the MCU page 7,740 px or less at 1440;
+  - phases: start folded, a search ignores it, the choice survives a reload, and the pill opens a folded phase;
+  - view modes: Compact marks from its row and survives a reload, and a poster opens the drawer;
+  - toolbar: filters on the search row with labels next to their buttons; the phone sheet with its count and Reset; the toolbar stays under the top bar far down the page.
+- Existing specs updated for the new markup through new helpers in `tests/e2e/helpers.ts` (`watchedState`, `cardState`, `removeWatched`, `openPhase`, `chooseFilter`): smoke, server-render, instant-ticks, catch-up, page-top, skip, out-of-order, polish, phone-fit and screens. The screens spec opens the folded Phase One before un-watching Iron Man, and adds `20-compact`, `21-posters` and `22-filters`.
+
+**Verification after 2.7, 2026-12-01** (scratch databases only):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 373 passed (339 + 34); `npm run build`: OK.
+- Browser tests against a production build (`npx playwright test -c .tmp/playwright.prod.config.ts --timeout=240000`; the owner's `next dev` on port 3000 holds the dev lock, gap A11):
+  - First full run: 114 passed and 6 failed. Five were tests still written for the old markup. The sixth was a real bug: on phones the "Next:" pill covered the filter sheet's button.
+  - All six fixed. The full suite then passed: 120 passed and 6 skipped (the phone-fit tests run in the desktop project only), in 5.1 minutes.
+  - After two last cosmetic changes (search placeholder "Search titles"; no second icon in compact rows), the archive and screenshot specs passed again: 15 of 15.
+- New layout numbers, the baseline from now on (Phase One folded, as the screenshot profile has it all watched):
+
+  | Size | First card top | Page height | Text under 11 px | Horizontal overflow |
+  | --- | --- | --- | --- | --- |
+  | 1440 | 664 px (was 708) | 6,278 px (was 11,968) | 12 nodes (was 15) | none |
+  | 1366 | 663 px (was 707) | 6,277 px (was 11,989) | 12 nodes (was 15) | none |
+  | 390 | 922 px (was 1,183) | 11,885 px (was 23,056) | 9 nodes (was 12) | none |
+
+  With every phase open, the MCU page in Cards mode is 6,822 px at 1440 (47% under the plan's 12,900). In an inspection run at 1440 with Phase One open, Compact was 4,754 px and Posters 3,049 px.
+- Looked at:
+  - cards at 1440, 1366 and 390 (MCU and Street-Level), the sticky toolbar scrolled, compact and posters at 1440 and 390;
+  - the filter sheet at 390 and the watched card's menu at 1366;
+  - shots `14-skipped-card` at 1440, `20-compact` at 1440 and 390, `21-posters` at 390 and `22-filters` at 390.
+
+  What the shots showed, and was fixed:
+  - an 8 px gap above the sticky toolbar;
+  - the phone toolbar wrapping onto two lines;
+  - the phone meta line wrapping with a stray "·";
+  - the sheet's footer taking the page footer's styles;
+  - the cut-off search placeholder;
+  - a doubled icon in compact rows.
+
+  The unit tests also caught a blocked menu item whose name included its reason.
+- `marvel-vault.db` was not used by any run of this package and has not changed since 2026-12-01 00:40:52 (110,592 bytes). `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched. No commit or push.

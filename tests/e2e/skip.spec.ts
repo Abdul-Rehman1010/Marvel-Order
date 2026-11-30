@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import type { Page, TestInfo } from "@playwright/test";
 
-import { markWatchedViaApi, signUpViaApi, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations, type SeedStep } from "./helpers";
+import { chooseFilter, markWatchedViaApi, signUpViaApi, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations, watchedState, type SeedStep } from "./helpers";
 
 /**
  * Package 2.2: a title can be skipped (from the card's menu or the drawer) after a confirmation.
@@ -13,6 +13,12 @@ import { markWatchedViaApi, signUpViaApi, uniqueUsername, useOwnClientIp, waitFo
 const card = (page: Page, id: string) => page.locator(`#timeline-item-${id}`);
 const button = (page: Page, id: string, name: string) => card(page, id).getByRole("button", { name, exact: true });
 const movie = (contentId: string): SeedStep => ({ contentId, episode: -1 });
+
+/** Opens a card's "⋯" menu (2.7: Un-skip lives there) and returns its "Un-skip" item. */
+async function unskipItem(page: Page, id: string) {
+  await card(page, id).getByRole("button", { name: /^More actions for / }).click();
+  return page.getByRole("menuitem", { name: "Un-skip" });
+}
 
 async function openDashboard(page: Page, testInfo: TestInfo, seed: (request: Page["request"]) => Promise<void> = async () => {}) {
   await signUpViaApi(page.request, uniqueUsername(testInfo));
@@ -38,7 +44,7 @@ test("skipping The Incredible Hulk from its card unlocks Iron Man 2, and the ski
   const cspViolations = watchCspViolations(page);
   await useOwnClientIp(page, testInfo);
   await openDashboard(page, testInfo, (request) => markWatchedViaApi(request, [movie("iron-man")]));
-  await expect(button(page, "iron-man-2", "Complete prerequisite")).toBeDisabled();
+  await expect(button(page, "iron-man-2", "Needs The Incredible Hulk")).toBeVisible();
 
   await card(page, "incredible-hulk").getByRole("button", { name: "More actions for The Incredible Hulk" }).click();
   await page.getByRole("menuitem", { name: "Skip this title" }).click();
@@ -51,8 +57,13 @@ test("skipping The Incredible Hulk from its card unlocks Iron Man 2, and the ski
   // The skipped card, and the title it opened.
   await expect(card(page, "incredible-hulk").locator(".skip-chip")).toHaveText("Skipped");
   await expect(button(page, "incredible-hulk", "Watch anyway")).toBeEnabled();
-  await expect(button(page, "incredible-hulk", "Un-skip")).toBeEnabled();
   await expect(button(page, "iron-man-2", "Mark watched")).toBeEnabled();
+  // Un-skip is in the card menu, and offered.
+  const unskip = await unskipItem(page, "incredible-hulk");
+  await expect(unskip).toBeVisible();
+  await expect(unskip).not.toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(page.locator(".delight-toast.checkpoint")).toContainText("Skipped — later titles unlocked");
   await expect(page.locator(".delight-toast.checkpoint")).toContainText("Iron Man 2 is ready to watch.");
 
@@ -61,11 +72,11 @@ test("skipping The Incredible Hulk from its card unlocks Iron Man 2, and the ski
   await expect(page.locator(".doomsday-progress .skipped-count dd")).toHaveText("1");
 
   // The "Skipped" filter shows exactly that title; "Unwatched" leaves it out.
-  const progressFilter = page.getByRole("group", { name: "Filter by viewing progress" });
-  await progressFilter.getByRole("button", { name: "Skipped" }).click();
+  // (On phones the filters are in a sheet behind "Filters", package 2.7.)
+  await chooseFilter(page, "Filter by viewing progress", "Skipped");
   await expect(page.locator(".timeline-card")).toHaveCount(1);
   await expect(card(page, "incredible-hulk")).toBeVisible();
-  await progressFilter.getByRole("button", { name: "Unwatched" }).click();
+  await chooseFilter(page, "Filter by viewing progress", "Unwatched");
   await expect(card(page, "incredible-hulk")).toHaveCount(0);
   await expect(card(page, "iron-man-2")).toBeVisible();
 
@@ -86,12 +97,18 @@ test("Un-skip waits while a watched title relies on the skip; Watch anyway and i
   });
 
   // Un-skipping would leave Iron Man 2 watched with its prerequisite unfinished, so it is not offered.
-  await expect(button(page, "incredible-hulk", "Un-skip")).toBeDisabled();
-  await expect(card(page, "incredible-hulk")).toContainText("Can't un-skip: you watched Iron Man 2, which needs it. Mark it watched instead.");
+  const unskip = await unskipItem(page, "incredible-hulk");
+  await expect(unskip).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("menu")).toContainText("Can't un-skip: you watched Iron Man 2, which needs it. Mark it watched instead.");
+  // Pressing it does nothing (Playwright will not click an aria-disabled item, so the event is sent directly).
+  await unskip.dispatchEvent("click");
+  await expect(card(page, "incredible-hulk").locator(".skip-chip")).toHaveText("Skipped");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
 
   // Watch it anyway: watched, and no longer skipped.
   await button(page, "incredible-hulk", "Watch anyway").click();
-  await expect(button(page, "incredible-hulk", "Watched")).toBeVisible();
+  await expect(watchedState(page, "incredible-hulk")).toBeVisible();
   await expect(card(page, "incredible-hulk").locator(".skip-chip")).toHaveCount(0);
   const checkpoint = page.locator(".delight-toast.checkpoint");
   await expect(checkpoint).toContainText("no longer skipped");
@@ -100,7 +117,7 @@ test("Un-skip waits while a watched title relies on the skip; Watch anyway and i
   await checkpoint.getByRole("button", { name: "Undo" }).click();
   await expect(card(page, "incredible-hulk").locator(".skip-chip")).toHaveText("Skipped");
   await expect(page.getByRole("alertdialog", { name: "Remove later progress too?" })).toHaveCount(0);
-  await expect(button(page, "iron-man-2", "Watched")).toBeVisible();
+  await expect(watchedState(page, "iron-man-2")).toBeVisible();
   await expect(page.locator(".delight-toast.checkpoint")).toContainText("skipped again");
 
   await waitForSync(page);
@@ -133,7 +150,7 @@ test("a partly watched series is skipped from its drawer, keeps its episodes, an
   await expect(drawer).toBeHidden();
 
   // Season 2 is open now, and the billboard moved on from the skipped season.
-  await expect(card(page, "defenders-daredevil-2").locator(".card-availability.locked")).toHaveCount(0);
+  await expect(card(page, "defenders-daredevil-2").locator(".card-state.locked")).toHaveCount(0);
   await expect(page.locator(".up-next h2")).not.toHaveText("Daredevil — Season 1");
 
   // Un-skip from the drawer: nothing later was watched, so it is allowed straight away.

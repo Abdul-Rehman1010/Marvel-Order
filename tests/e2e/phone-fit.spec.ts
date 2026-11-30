@@ -55,9 +55,14 @@ test("phones from 431 to 580 px wide (the 440 px Pro Max) get the phone layout",
       // Compact tabs: one row of icon-and-label buttons, not the squeezed desktop labels.
       expect((await box(page, ".universe-switch")).height, `tab row height at ${width}`).toBeLessThan(100);
       await expect(page.locator(".universe-switch > button div").first()).toBeHidden();
-      // The archive heading stacks: the search field spans the content width.
+      // The archive toolbar (2.7): the filters sit in a sheet behind "Filters", and the search field
+      // takes the rest of the row beside that button and the view switch.
+      await expect(page.locator(".filters-button")).toBeVisible();
+      await expect(page.locator(".archive-filters")).toBeHidden();
       const search = await box(page, ".search-field");
-      expect(search.width, `search width at ${width}`).toBeGreaterThan(width - 40);
+      const filters = await box(page, ".filters-button");
+      expect(Math.abs(search.y - filters.y), `search and Filters on one row at ${width}`).toBeLessThanOrEqual(1);
+      expect(search.width, `search width at ${width}`).toBeGreaterThan(width / 3);
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `no sideways scrolling at ${width}`).toBe(width);
       // The drawer is a sheet that starts below the top of the screen.
       await page.locator("#timeline-item-thor .card-visual").click();

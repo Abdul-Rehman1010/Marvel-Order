@@ -1,7 +1,7 @@
 /* Dashboard: universe switch, progress ring, checkpoint counts, pace planner, counter grid (the status strip of 2.6 uses them). Split from globals.css (package 2.4); the rules keep their order. */
 .dashboard-content { width: min(1400px, calc(100% - 48px - env(safe-area-inset-left) - env(safe-area-inset-right))); margin: 0 auto; padding: 26px 0 64px; position: relative; z-index: 2; }
 .archive-content { padding-top: 0; }
-.archive-content .archive-heading { margin-top: 30px; }
+.archive-content .archive-toolbar { margin-top: 30px; }
 .universe-switch { margin-top: 14px; position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 5px; border: 1px solid var(--border); border-radius: 15px; background: var(--base); overflow: hidden; }
 .universe-switch > button { min-height: 66px; position: relative; z-index: 2; padding: 8px 18px; display: flex; align-items: center; justify-content: center; gap: 13px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); cursor: pointer; transition: color .2s ease; }
 .universe-switch > button:hover, .universe-switch > button.active { color: var(--text); }

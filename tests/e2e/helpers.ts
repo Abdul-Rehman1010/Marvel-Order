@@ -140,3 +140,38 @@ export async function logOut(page: Page) {
   await accountMenuButton(page).click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
 }
+
+/** A card's one state row (package 2.7): "Watched · {date}", "Needs …", "Skipped", "Releases …". */
+export const cardState = (page: Page, id: string) => page.locator(`#timeline-item-${id} .card-state`);
+
+/** The state row of a fully watched title (it reads "Watched · {date}"). */
+export const watchedState = (page: Page, id: string) => page.locator(`#timeline-item-${id} .card-state.watched`);
+
+/** Removes a title's watched status through its card's "⋯" menu (2.7; it used to be the "Watched" button). */
+export async function removeWatched(page: Page, id: string) {
+  await page.locator(`#timeline-item-${id}`).getByRole("button", { name: /^More actions for / }).click();
+  await page.getByRole("menuitem", { name: "Remove watched status" }).click();
+}
+
+/** Opens a phase group if it is folded (2.7: finished phases start collapsed). */
+export async function openPhase(page: Page, phase: string) {
+  const heading = page.getByRole("button", { name: new RegExp(`^${phase} ·`) });
+  if ((await heading.getAttribute("aria-expanded")) === "false") await heading.click();
+  await expect(heading).toHaveAttribute("aria-expanded", "true");
+}
+
+/**
+ * Presses one filter button (2.7). On phones the filters are in a sheet behind "Filters": it is
+ * opened first and closed afterwards with its "Show N titles" button.
+ */
+export async function chooseFilter(page: Page, group: string, option: string) {
+  const sheetButton = page.locator(".filters-button");
+  const inSheet = await sheetButton.isVisible();
+  if (inSheet) await sheetButton.click();
+  const scope = inSheet ? page.getByRole("dialog", { name: "Filters" }) : page.locator(".archive-filters");
+  await scope.getByRole("group", { name: group }).getByRole("button", { name: option, exact: true }).click();
+  if (inSheet) {
+    await scope.getByRole("button", { name: /^Show \d+ titles?$/ }).click();
+    await expect(scope).toBeHidden();
+  }
+}
