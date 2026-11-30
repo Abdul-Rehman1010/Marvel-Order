@@ -617,7 +617,7 @@ describe("stats", () => {
     const stats = getStats(doomsdaySet, indexOf(EMPTY_STATE));
     expect(stats).toMatchObject({ percent: 0, ratio: 0, complete: false, watchedUnits: 0, skippedUnits: 0, watchedRuntime: 0 });
     expect(stats.totalUnits).toBe(stats.remainingUnits);
-    expect(stats.totalUnits).toBe(103); // the 103 required checkpoints quoted in the plan
+    expect(stats.totalUnits).toBe(97); // the plan quotes 103; Secret Invasion's 6 episodes became optional on 2026-12-01
   });
 
   it("a series with an unpublished episode list adds 0 units and 0 runtime and is never complete", () => {
@@ -639,7 +639,8 @@ describe("stats", () => {
   });
 
   it("percent stays at 99 until the last counted title is done, then reads exactly 100", () => {
-    const allButLast = watchedState(required.map((candidate) => candidate.id).filter((id) => id !== "deadpool-wolverine"));
+    // The Marvels (105 min) of 8,410 required minutes: 98.75%, which rounds to 99.
+    const allButLast = watchedState(required.map((candidate) => candidate.id).filter((id) => id !== "the-marvels"));
     const nearly = getStats(doomsdaySet, indexOf(allButLast));
     expect(nearly.complete).toBe(false);
     expect(nearly.percent).toBe(99);
@@ -652,7 +653,7 @@ describe("stats", () => {
   it("every required title skipped: finite numbers, and complete", () => {
     const state: ViewingState = { rows: [], skips: required.map((candidate) => ({ contentId: candidate.id, reason: "triage", skippedAt: EARLIER })) };
     const stats = getStats(doomsdaySet, indexOf(state));
-    expect(stats).toMatchObject({ percent: 100, ratio: 1, complete: true, totalUnits: 0, watchedUnits: 0, remainingRuntime: 0, skippedUnits: 103 });
+    expect(stats).toMatchObject({ percent: 100, ratio: 1, complete: true, totalUnits: 0, watchedUnits: 0, remainingRuntime: 0, skippedUnits: 97 });
     expect(stats.skippedTitles).toBe(required.length);
     for (const value of Object.values(stats)) if (typeof value === "number") expect(Number.isFinite(value)).toBe(true);
   });

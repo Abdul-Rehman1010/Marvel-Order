@@ -195,7 +195,7 @@ describe("the real catalogue", () => {
       logan: 8,
       "deadpool-wolverine": 10,
       "born-again-1": 7,
-      visionquest: 44,
+      visionquest: 43, // 44 until Secret Invasion became optional (2026-12-01)
       "moon-knight": 0,
     });
 

@@ -76,7 +76,7 @@ export const mcu: ContentItem[] = [
   special("guardians-holiday", "The Guardians of the Galaxy Holiday Special", "2022-11-25", 44, "Phase Four", "The Guardians of the Galaxy Holiday Special"),
   movie("quantumania", "Ant-Man and the Wasp: Quantumania", "2023-02-17", 125, "Phase Five", "Ant-Man and the Wasp: Quantumania"),
   movie("guardians-3", "Guardians of the Galaxy Vol. 3", "2023-05-05", 150, "Phase Five", "Guardians of the Galaxy Vol. 3"),
-  series("secret-invasion", "Secret Invasion", "2023-06-21", [55, 58, 43, 38, 38, 38], true, "Phase Five", {
+  series("secret-invasion", "Secret Invasion", "2023-06-21", [55, 58, 43, 38, 38, 38], false, "Phase Five", {
     wikiTitle: "Secret Invasion (miniseries)",
     episodeTitles: ["Resurrection", "Promises", "Betrayed", "Beloved", "Harvest", "Home"],
   }),
