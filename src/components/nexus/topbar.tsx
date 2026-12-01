@@ -1,11 +1,12 @@
-import { CalendarDays, CircleUserRound, CloudOff, Download, ListChecks, LogOut, Orbit, Search } from "lucide-react";
+import { BarChart3, CalendarDays, CircleUserRound, CloudOff, Download, ListChecks, LogOut, Orbit, Search } from "lucide-react";
 
 import { CardMenu, type CardMenuItem } from "@/components/nexus/card-menu";
 import { useInstallApp } from "@/components/nexus/install-app";
 
 /**
- * The top bar (package 2.6): brand · Lore · Plan (3.3) · search · the account menu (Account, Catch
- * up, Install app, Log out). Stats joins it with its view (package 3.4).
+ * The top bar (package 2.6): brand · Lore · Stats (3.4) · Plan (3.3) · search · the account menu
+ * (Account, Stats, Catch up, Install app, Log out). Phones have no room for a Stats button beside
+ * Plan and Lore, so Stats is also in the account menu.
  */
 export function Topbar({
   username,
@@ -13,6 +14,7 @@ export function Topbar({
   offline,
   onOpenLore,
   onOpenPlan,
+  onOpenStats,
   onOpenAccount,
   onOpenCatchUp,
   onOpenSearch,
@@ -24,6 +26,7 @@ export function Topbar({
   offline: boolean;
   onOpenLore: () => void;
   onOpenPlan: () => void;
+  onOpenStats: () => void;
   onOpenAccount: () => void;
   onOpenCatchUp: () => void;
   onOpenSearch: () => void;
@@ -32,6 +35,7 @@ export function Topbar({
   const install = useInstallApp();
   const accountItems: CardMenuItem[] = [
     { key: "account", label: hasRecoveryCode ? "Account" : "Account · save a recovery code", icon: <CircleUserRound size={15} />, onSelect: onOpenAccount },
+    { key: "stats", label: "Stats", icon: <BarChart3 size={15} />, onSelect: onOpenStats },
     { key: "catch-up", label: "Catch up", icon: <ListChecks size={15} />, onSelect: onOpenCatchUp },
     ...(install.available ? [{ key: "install", label: "Install app", icon: <Download size={15} />, onSelect: () => void install.install() }] : []),
     { key: "logout", label: "Log out", icon: <LogOut size={15} />, onSelect: onLogout },
@@ -47,6 +51,7 @@ export function Topbar({
       <span className="sr-only" role="status">{offline ? "Offline. Your changes are kept and will sync when the connection is back." : ""}</span>
       <nav aria-label="Views">
         <button onClick={() => onOpenLore()}><Orbit size={15} /> Lore brief</button>
+        <button onClick={() => onOpenStats()}><BarChart3 size={15} /> Stats</button>
         <button onClick={() => onOpenPlan()}><CalendarDays size={15} /> Plan</button>
       </nav>
       <div className="operator-block">

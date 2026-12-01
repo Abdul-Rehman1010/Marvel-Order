@@ -331,5 +331,19 @@ test("baseline screenshots and layout numbers", async ({ page }, testInfo) => {
   await page.keyboard.press("Escape");
   await expect(plan).toBeHidden();
 
+  // 24. Stats (package 3.4): on phones from the account menu.
+  const statsNav = page.getByRole("navigation", { name: "Views" }).getByRole("button", { name: "Stats" });
+  if (await statsNav.isVisible()) {
+    await statsNav.click();
+  } else {
+    await accountMenuButton(page).click();
+    await page.getByRole("menuitem", { name: "Stats" }).click();
+  }
+  const statsPanel = page.getByRole("dialog", { name: "Your road to Doomsday" });
+  await expect(statsPanel.getByRole("list", { name: "Achievements" })).toBeVisible();
+  await shots.take(page, "24-stats");
+  await page.keyboard.press("Escape");
+  await expect(statsPanel).toBeHidden();
+
   expect(cspViolations, "Content Security Policy violations").toEqual([]);
 });

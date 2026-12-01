@@ -148,3 +148,106 @@ export function recentPace(state: ViewingState, now: Date | number, days = 14) {
   }
   return { days, watchedSeconds, minutesPerDay: watchedSeconds / 60 / days };
 }
+
+// ---------------------------------------------------------------------------------------------
+// History (package 3.4): what was watched on which day, streaks and totals.
+
+const DAY_FORMATS = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * The calendar day (`YYYY-MM-DD`) an instant falls on in `timeZone` (an IANA name such as
+ * "Asia/Karachi", or "UTC"). The client passes the viewer's own zone after hydration and "UTC"
+ * before, like the countdown (2.4 step C).
+ */
+export function dayIn(time: number, timeZone: string): string {
+  let format = DAY_FORMATS.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+    DAY_FORMATS.set(timeZone, format);
+  }
+  const parts = Object.fromEntries(format.formatToParts(time).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+/** `date` moved by `days` calendar days. */
+export function shiftDay(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** The runtime of one stored row; 0 for a row the catalogue does not recognise. */
+export function rowSeconds(row: { contentId: string; episode: number }): number {
+  const item = CONTENT_BY_ID.get(row.contentId);
+  if (!item || !isUnitOf(item, row.episode)) return 0;
+  return item.kind === "series" ? (item.episodes?.find((episode) => episode.id === row.episode)?.runtimeSec ?? 0) : item.runtimeSec;
+}
+
+/**
+ * Seconds watched on each day in `timeZone`, from rows that are not backfilled (catch-up marks
+ * what was watched before, not on that day). Rows with no readable time, or that the catalogue
+ * does not recognise, are left out.
+ */
+export function dailyActivity(state: ViewingState, timeZone: string): Map<string, number> {
+  const days = new Map<string, number>();
+  for (const row of state.rows) {
+    if (row.backfilled) continue;
+    const at = Date.parse(row.watchedAt);
+    const item = CONTENT_BY_ID.get(row.contentId);
+    if (!Number.isFinite(at) || !item || !isUnitOf(item, row.episode)) continue;
+    const day = dayIn(at, timeZone);
+    days.set(day, (days.get(day) ?? 0) + rowSeconds(row));
+  }
+  return days;
+}
+
+export type Streaks = {
+  /** Days in a row with something watched, ending today, or yesterday when nothing is watched today yet. */
+  current: number;
+  /** The most days in a row ever. */
+  longest: number;
+};
+
+/** Streaks: local days (in `timeZone`) with at least one row that is not backfilled. */
+export function streaks(state: ViewingState, today: string, timeZone: string): Streaks {
+  const active = new Set(dailyActivity(state, timeZone).keys());
+  let longest = 0;
+  for (const day of active) {
+    if (active.has(shiftDay(day, -1))) continue; // not the first day of a run
+    let length = 1;
+    while (active.has(shiftDay(day, length))) length += 1;
+    longest = Math.max(longest, length);
+  }
+  let current = 0;
+  let day = active.has(today) ? today : shiftDay(today, -1);
+  while (active.has(day)) {
+    current += 1;
+    day = shiftDay(day, -1);
+  }
+  return { current, longest };
+}
+
+export type WatchTotals = {
+  /** Runtime of every watched unit, catch-up included. */
+  seconds: number;
+  /** Titles fully watched. */
+  titles: number;
+  /** Episodes watched. */
+  episodes: number;
+};
+
+/** What the archive holds: every recognised watched row, whenever and however it was marked. */
+export function watchTotals(state: ViewingState, index: ViewingIndex, items: readonly ContentItem[]): WatchTotals {
+  let seconds = 0;
+  let episodes = 0;
+  const seen = new Set<string>();
+  for (const row of state.rows) {
+    const key = progressKey(row.contentId, row.episode);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const runtime = rowSeconds(row);
+    const item = CONTENT_BY_ID.get(row.contentId);
+    if (!item || !isUnitOf(item, row.episode)) continue;
+    seconds += runtime;
+    if (item.kind === "series") episodes += 1;
+  }
+  return { seconds, titles: items.filter((item) => isWatchedComplete(item, index)).length, episodes };
+}

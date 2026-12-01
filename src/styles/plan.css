@@ -1,4 +1,4 @@
-/* Package 3.3: the Plan (view=plan). It uses the catch-up wizard's frame (header, scrolling body, footer). */
+/* Package 3.3: the Plan (view=plan); stats.css (3.4) comes after it. It uses the catch-up wizard's frame (header, scrolling body, footer). */
 .plan-dialog .catchup-header h2 { margin-right: 60px; }
 .plan-finish { margin: 8px 60px 0 0; color: var(--complete); font: 650 14px/1.4 var(--display); }
 .plan-finish.late { color: var(--error); }

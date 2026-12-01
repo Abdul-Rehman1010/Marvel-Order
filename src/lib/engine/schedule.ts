@@ -28,7 +28,8 @@ import { CONTENT, CONTENT_BY_ID, UNIVERSE_CONTENT } from "../catalogue";
 import type { ContentItem, Universe } from "../catalogue/types";
 import { readinessSet, type Mission } from "../missions";
 import { ancestors, directPrerequisites } from "./graph";
-import { isSkipped, isWatchedComplete, lockReason, progressKey, unitEpisodes, type ViewingIndex } from "./state";
+import { EMPTY_INDEX, isSkipped, isWatchedComplete, lockReason, progressKey, unitEpisodes, type ViewingIndex, type ViewingState } from "./state";
+import { dayIn, recentPace, rowSeconds, shiftDay } from "./stats";
 
 // ---------------------------------------------------------------------------------------------
 // Watch queue
@@ -410,4 +411,86 @@ export function scheduleCalendar(schedule: Schedule, options: { mission: Mission
   }
   lines.push("END:VCALENDAR");
   return lines.map(foldLine).join("\r\n") + "\r\n";
+}
+
+// ---------------------------------------------------------------------------------------------
+// Burn-down (package 3.4): required hours remaining, day by day
+
+export type BurnPoint = { date: string; seconds: number };
+
+export type BurnDown = {
+  /** The chart's first day: the day before the first readiness row, when everything was left. */
+  start: string;
+  /** The mission date. */
+  end: string;
+  today: string;
+  /** The readiness set's whole runtime. */
+  totalSeconds: number;
+  /** Time left at the end of each day, from `start` (the whole runtime) to `today`. */
+  actual: BurnPoint[];
+  /** A straight line from everything left on `start` to nothing left on the mission date. */
+  ideal: [BurnPoint, BurnPoint];
+  /** From today at the recent pace, to the finish or the mission date, whichever comes first; `null` with no recent pace, nothing left, or no day left. */
+  projection: [BurnPoint, BurnPoint] | null;
+  /** The recent pace the projection uses, in minutes a day. */
+  paceMinutesPerDay: number;
+};
+
+/**
+ * The readiness burn-down. A watched row counts on the day it was marked in `timeZone`, catch-up
+ * rows included (they did leave less to watch); a row with no readable time counts from the start.
+ * Skipped titles stay in the time left until they are watched (2026-12-01).
+ */
+export function burnDown(mission: Mission, state: ViewingState, now: number, timeZone: string): BurnDown {
+  const set = readinessSet(mission);
+  const inSet = new Set(set.map((item) => item.id));
+  const today = dayIn(now, timeZone);
+  const totalSeconds = set.reduce((sum, item) => sum + remainingUnits(item, EMPTY_INDEX).reduce((total, unit) => total + unit.seconds, 0), 0);
+
+  const byDay = new Map<string, number>();
+  let undated = 0;
+  const seen = new Set<string>();
+  for (const row of state.rows) {
+    const key = progressKey(row.contentId, row.episode);
+    if (!inSet.has(row.contentId) || seen.has(key)) continue;
+    seen.add(key);
+    const seconds = rowSeconds(row);
+    const at = Date.parse(row.watchedAt);
+    if (!Number.isFinite(at)) undated += seconds;
+    else {
+      // A row stamped after today (another device's clock) counts today.
+      const day = [dayIn(at, timeZone), today].sort()[0];
+      byDay.set(day, (byDay.get(day) ?? 0) + seconds);
+    }
+  }
+  const firstDay = [...byDay.keys()].sort()[0];
+  const start = shiftDay(firstDay ?? today, -1);
+
+  const actual: BurnPoint[] = [];
+  let left = totalSeconds - undated;
+  for (let date = start; date <= today; date = shiftDay(date, 1)) {
+    left -= byDay.get(date) ?? 0;
+    actual.push({ date, seconds: Math.max(0, date === start ? totalSeconds - undated : left) });
+  }
+  const current = actual.at(-1)!.seconds;
+  const end = mission.releaseDate;
+  const pace = recentPace(state, now).minutesPerDay;
+  let projection: BurnDown["projection"] = null;
+  if (pace > 0 && current > 0 && today < end) {
+    const daysToZero = current / 60 / pace;
+    const daysToEnd = daysBetween(today, end);
+    projection = daysToZero <= daysToEnd
+      ? [{ date: today, seconds: current }, { date: addDays(today, Math.ceil(daysToZero)), seconds: 0 }]
+      : [{ date: today, seconds: current }, { date: end, seconds: Math.max(0, current - pace * 60 * daysToEnd) }];
+  }
+  return {
+    start,
+    end,
+    today,
+    totalSeconds,
+    actual,
+    ideal: [{ date: start, seconds: totalSeconds }, { date: end, seconds: 0 }],
+    projection,
+    paceMinutesPerDay: pace,
+  };
 }

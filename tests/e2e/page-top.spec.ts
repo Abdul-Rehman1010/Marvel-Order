@@ -53,7 +53,7 @@ test("marking from the billboard moves it to the next title, and to the next epi
   await expect(billboard(page).getByRole("button", { name: "Mark E02 watched" })).toBeVisible();
 });
 
-test("the account menu holds Account, Catch up and Log out", async ({ page }, testInfo) => {
+test("the account menu holds Account, Stats, Catch up and Log out", async ({ page }, testInfo) => {
   await useOwnClientIp(page, testInfo);
   const username = uniqueUsername(testInfo);
   await signUpViaApi(page.request, username);
@@ -63,7 +63,7 @@ test("the account menu holds Account, Catch up and Log out", async ({ page }, te
   await expect(menuButton).toHaveAccessibleName(`Account menu: ${username}`);
   await menuButton.click();
   const menu = page.getByRole("menu", { name: `Account menu: ${username}` });
-  await expect(menu.getByRole("menuitem")).toHaveText([/^Account/, "Catch up", "Log out"]);
+  await expect(menu.getByRole("menuitem")).toHaveText([/^Account/, "Stats", "Catch up", "Log out"]);
 
   await menu.getByRole("menuitem", { name: "Catch up" }).click();
   await expect(page.getByRole("dialog", { name: "Catch up on what you've watched" })).toBeVisible();

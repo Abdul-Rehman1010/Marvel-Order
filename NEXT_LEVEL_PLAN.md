@@ -107,7 +107,8 @@ src/styles/          tokens.css base.css topbar.css carousel.css hero.css dashbo
                      page-top.css   (2.6: billboard, status strip, account menu)
                      archive-views.css   (2.7: toolbar, filter sheet, phase headings, cards, compact rows, posters)
                      missions.css   (3.1: poster placeholder, finale badge, the clock after the countdown)
-                     plan.css   (3.3: the Plan; imported last)
+                     plan.css   (3.3: the Plan)
+                     stats.css   (3.4: Stats and the achievement moment; imported last)
 tests/unit  tests/api  tests/e2e
 scripts/             catalogue-check.mjs  sync-tmdb.mjs  (existing: reset-users.mjs, extract-poster-tints.mjs)
 ```
@@ -484,7 +485,7 @@ Titles in `code` are catalogue ids. "Full account" means every released unit wat
 #### 3.4 Stats and achievements
 - `stats-panel.tsx` (`view=stats`): hours watched; titles and episodes; current and longest streak (local days with at least one non-backfilled row); a burn-down chart of required hours remaining (actual stepped line, ideal line to the release date, projection from recent pace) drawn as inline SVG with no chart library (load the `dataviz` skill first if the session has it); per-phase and per-universe bars; a 12-week activity grid.
 - `src/lib/engine/achievements.ts` (derived, no storage): six Infinity Stones for completing the required titles of Phases One to Six; "Mutant and Proud" (X-Men required set); "Hell's Kitchen" (Street-Level); "Completionist" (every optional title); streak badges at 3, 7 and 14 days. Shown as a gauntlet row in Stats; earning one upgrades the existing milestone toast to a short full-screen moment (static under reduced motion).
-- [ ] Acceptance: unit tests for streaks across midnight, backfilled exclusion, each achievement; screenshots.
+- [x] Acceptance: unit tests for streaks across midnight, backfilled exclusion, each achievement; screenshots. *(Done 2026-12-02: `tests/unit/achievements.test.tsx` covers all three; `tests/e2e/stats.spec.ts` and screenshot 24 at all three sizes. Stats is also in the account menu, for phones (gap D36). See the 3.4 record.)*
 
 #### 3.5 Doomsday Wrapped and the share card
 - `src/lib/engine/wrapped.ts`: totals, first and latest watch, days active, longest streak, biggest single day, readiness, skipped count, achievements.
@@ -1448,7 +1449,7 @@ Each package appends here when it is done: what changed, anything that differs f
 - A throw-away spec scrolled the whole lore guide in 13 steps at all three sizes: no text under 11 px (deleted afterwards). Looked at: the dashboard at 1440 and 390, the phone drawer, the first lore screen at 390, and contact sheets of the lore guide at 390 and 1440. The only clipping was the "MARVEL" chip, fixed.
 - `marvel-vault.db` was not used by any run of this package. `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched. No commit or push.
 
-### M3 — The deadline (in progress: 3.1 and 3.2 on 2026-12-01; 3.3 on 2026-12-02)
+### M3 — The deadline (in progress: 3.1 and 3.2 on 2026-12-01; 3.3 and 3.4 on 2026-12-02)
 
 **3.1 Mission model and the finale checkpoint** (Opus, 2026-12-01).
 
@@ -1690,4 +1691,70 @@ Each package appends here when it is done: what changed, anything that differs f
 - lint: 0 errors (same one warning); typecheck: clean; `npm test`: 433 passed in 23 files; `npm run build`: OK.
 - Browser suite against a production build: 132 passed, 6 skipped, in 7.4 minutes. Layout numbers unchanged: 1440 664 / 6,278 px, 1366 663 / 6,277 px, 390 922 / 12,274 px; text under 11 px 0 (shot 23, the Plan, included); no overflow.
 - Looked at: the Plan at 1440, 1366 and 390, and the phone top bar with the Plan icon beside Lore.
+- `marvel-vault.db` was not used by any run of this package. `src/lib/watch-links.ts` and `public/watch-links.csv` untouched. No commit or push.
+
+**3.4 Stats and achievements** (Opus, 2026-12-02).
+
+*What exists now.*
+- **Engine**:
+  - `engine/stats.ts`:
+    - `dayIn(time, timeZone)`: the viewer's calendar day;
+    - `dailyActivity`: seconds per day, from rows that are not backfilled;
+    - `streaks`: current and longest. The current streak ends today, or yesterday while nothing is watched yet today;
+    - `watchTotals`: hours, titles fully watched and episodes, catch-up included.
+  - `engine/schedule.ts` `burnDown(mission, state, now, timeZone)` (gap D37). It returns:
+    - the time left at the end of each day, from the day before the first watch to today;
+    - the even-pace line to 18 December;
+    - the projection at the 14-day pace.
+  - `engine/achievements.ts` (derived, never stored):
+    - six Infinity Stones, Space to Soul, one per MCU phase's required titles, fully watched;
+    - Mutant and Proud (X-Men required), Hell's Kitchen (Street-Level required) and Completionist (every optional title that can be finished);
+    - streaks of 3, 7 and 14 days;
+    - `newlyEarned(before, after)`.
+- **`components/nexus/stats-panel.tsx`** (`view=stats`): from "Stats" in the top bar, and on every size from the account menu (gap D36). It shows:
+  - five tiles: hours watched, titles watched, episodes watched, current streak, longest streak;
+  - the achievements row, earned or with progress ("5 of 6");
+  - the burn-down chart in inline SVG with no chart library:
+    - lines: time left (stepped), even pace, recent pace, with a legend and an end label;
+    - a crosshair readout on hover and from the arrow keys;
+    - "Show the numbers" as a table;
+  - bars for MCU Phases One to Six and for the three archives;
+  - a 12-week activity grid (Monday first), with a readout on hover and "Show the days".
+- **Chart colours**:
+  - I loaded the `dataviz` skill first and ran its validator against the panel surface. The app's bright green is too light for a dark chart, and gold beside green fails for red-green colour blindness. So time left is `#2fb862`, the projection `#5b9cf0`, and the even pace a neutral reference grey.
+  - The activity ramp (`#245a36` → `#6bdb8f`) passes the ordinal checks.
+  - All of these are in `src/styles/stats.css`.
+- **`components/nexus/achievement-moment.tsx`**: when an action earns an achievement, a full-screen moment names it in place of the milestone toast. A bulk catch-up keeps its one summary toast. The moment closes after 6 seconds, or with Continue, Escape or a press anywhere. Under reduced motion it does not animate.
+- **Hydration**: until hydration, Stats uses UTC days; the viewer's own time zone takes over right after, as the Plan does with its day.
+
+*Tests.*
+- `tests/unit/achievements.test.tsx` (21):
+  - the same instant falling on different days in Karachi and UTC;
+  - a streak across midnight in Karachi time that is one day in UTC;
+  - the current streak surviving until the end of today, and breaking after a day off;
+  - catch-up rows kept out of activity and streaks, but not out of the totals;
+  - unreadable or unknown rows ignored;
+  - the full list of achievements;
+  - each stone (one title short, or skipped, is not enough);
+  - Mutant and Proud, Hell's Kitchen and Completionist, each alone;
+  - streak badges, and catch-up days not counting;
+  - `newlyEarned`;
+  - the burn-down's start, daily steps, ideal line, projection and table rows; catch-up without a pace; an empty history;
+  - the panel's tiles, badges, bars, chart readout and grid;
+  - week columns and activity levels;
+  - the moment's text, Continue, and closing by itself.
+- `tests/e2e/stats.spec.ts` (3 sizes). It seeds Phase One one title short, then:
+  - opens Stats (`?view=stats`) and checks the tiles and "5 of 6";
+  - reads the chart on hover and opens the table;
+  - marks The Avengers from the billboard and sees the Space Stone moment with no "Phase One complete" toast;
+  - finds the stone earned in Stats;
+  - checks Back closes Stats.
+- Updated:
+  - `page-top.spec.ts`: the account menu now holds Stats;
+  - `screens.spec.ts`: new shot 24 shows Stats.
+
+**Verification after 3.4, 2026-12-02** (scratch databases only):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 454 passed in 24 files; `npm run build`: OK.
+- Browser suite against a production build: 135 passed, 6 skipped, in 7.5 minutes. Layout numbers unchanged: 1440 664 / 6,278 px, 1366 663 / 6,277 px, 390 922 / 12,274 px; text under 11 px 0 (shot 24, Stats, included); no overflow.
+- Looked at: Stats at 1440 and 390 (the phone badges were one per row; now two), the chart's table, and the Space Stone moment.
 - `marvel-vault.db` was not used by any run of this package. `src/lib/watch-links.ts` and `public/watch-links.csv` untouched. No commit or push.

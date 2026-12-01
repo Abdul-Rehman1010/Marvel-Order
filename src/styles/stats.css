@@ -1,0 +1,143 @@
+/* Package 3.4: Stats (view=stats) and the achievement moment. Chart colours were checked with the
+   dataviz validator against the panel surface (#0d1510): actual and projection pass every
+   categorical check; the activity ramp passes the ordinal checks. The ideal line is a neutral reference. */
+.stats-dialog {
+  --chart-actual: #2fb862;
+  --chart-projection: #5b9cf0;
+  --chart-ideal: #829688;
+  --chart-surface: var(--base);
+  --activity-0: #16241b;
+  --activity-1: #245a36;
+  --activity-2: #2a8048;
+  --activity-3: #2fa75b;
+  --activity-4: #6bdb8f;
+  width: min(900px, 100%);
+  height: min(880px, calc(100vh - 40px));
+  height: min(880px, calc(100dvh - 40px));
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.stats-dialog .catchup-header h2 { margin-right: 60px; }
+.stats-body { display: grid; align-content: start; gap: 22px; }
+.stats-section { min-width: 0; display: grid; align-content: start; gap: 10px; }
+.stats-section h3 { margin: 0; display: flex; align-items: baseline; gap: 8px; font: 700 16px/1.25 var(--display); }
+.stats-section h3 span { color: var(--muted); font: 650 12px/1 var(--display); }
+.stats-sub, .stats-note { margin: -4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.stats-note { margin-top: -12px; }
+
+.stat-tiles { margin: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.stat-tiles div { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--base); }
+.stat-tiles dt { color: var(--muted); font-size: 12px; }
+.stat-tiles dd { margin: 6px 0 0; color: var(--text); font: 700 22px/1.1 var(--display); overflow-wrap: anywhere; }
+
+/* Achievements: the six stones, then the rest. */
+.gauntlet { margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; list-style: none; }
+.badge { min-width: 0; padding: 10px; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; align-items: center; border: 1px solid var(--border); border-radius: 12px; background: var(--base); }
+.badge-icon { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--badge) 50%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--badge) 14%, transparent); color: var(--badge); }
+.badge.locked .badge-icon { border-color: var(--border); background: var(--canvas); color: var(--muted); }
+.badge.earned { border-color: color-mix(in srgb, var(--badge) 45%, var(--border)); }
+.badge.earned .badge-icon { box-shadow: 0 0 18px color-mix(in srgb, var(--badge) 35%, transparent); }
+.badge-copy { min-width: 0; display: grid; gap: 2px; }
+.badge-copy strong { font: 700 13px/1.2 var(--display); }
+.badge-copy small { color: var(--muted); font-size: 11px; line-height: 1.3; }
+.badge-copy em { color: var(--secondary); font: 650 11px/1.2 var(--display); font-style: normal; }
+.badge.earned .badge-copy em { color: var(--complete); }
+
+/* Burn-down chart */
+.burn-chart { min-width: 0; display: grid; gap: 8px; }
+.chart-legend { margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; color: var(--secondary); font-size: 12px; }
+.chart-legend li { display: inline-flex; align-items: center; gap: 7px; }
+.legend-line { width: 16px; height: 2px; display: inline-block; flex: 0 0 auto; border-radius: 2px; background: var(--chart-ideal); }
+.legend-line.burn-actual { background: var(--chart-actual); }
+.legend-line.burn-projection { background: var(--chart-projection); }
+.burn-plot { position: relative; border-radius: 10px; outline: 0; }
+.burn-plot:focus-visible { box-shadow: 0 0 0 2px var(--global); }
+.burn-plot svg { display: block; max-width: 100%; overflow: visible; }
+.chart-grid { stroke: #1d2e23; stroke-width: 1; shape-rendering: crispEdges; }
+.chart-tick { fill: var(--muted); font: 500 11px/1 var(--body); font-variant-numeric: tabular-nums; }
+.chart-deadline { stroke: #3a5543; stroke-width: 1; }
+.burn-line { fill: none; stroke: var(--chart-ideal); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.burn-line.burn-actual { stroke: var(--chart-actual); }
+.burn-line.burn-projection { stroke: var(--chart-projection); }
+.burn-dot { fill: var(--chart-ideal); stroke: var(--chart-surface); stroke-width: 2; }
+.burn-dot.burn-actual { fill: var(--chart-actual); }
+.burn-dot.burn-projection { fill: var(--chart-projection); }
+.chart-crosshair line { stroke: var(--secondary); stroke-width: 1; opacity: .6; }
+.chart-hit { fill: transparent; cursor: crosshair; touch-action: pan-y; }
+.burn-end-label { position: absolute; padding: 2px 6px; border-radius: 6px; background: rgb(13 21 16 / 86%); color: var(--text); font: 650 12px/1.3 var(--display); white-space: nowrap; pointer-events: none; }
+.chart-tooltip { min-width: 170px; position: absolute; top: 4px; z-index: 2; padding: 8px 10px; display: grid; gap: 4px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); box-shadow: 0 12px 30px rgb(0 0 0 / 45%); pointer-events: none; }
+.chart-tooltip small { color: var(--muted); font-size: 11px; }
+.chart-tooltip p { margin: 0; display: flex; align-items: center; gap: 7px; color: var(--secondary); font-size: 12px; }
+.chart-tooltip strong { color: var(--text); font: 700 13px/1.2 var(--display); }
+.chart-table summary { min-height: 32px; display: inline-flex; align-items: center; color: var(--secondary); cursor: pointer; font: 650 12px/1 var(--display); }
+.chart-table summary:hover { color: var(--text); }
+.chart-table table { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart-table th, .chart-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.chart-table th[scope="row"], .chart-table thead th:first-child { text-align: left; color: var(--secondary); font-weight: 600; }
+.chart-table thead th { color: var(--muted); font-weight: 650; }
+.chart-table td { color: var(--text); }
+.chart-table { max-width: 100%; overflow-x: auto; }
+
+/* Bars */
+.stats-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.stat-bars { margin: 0; padding: 0; display: grid; gap: 9px; list-style: none; }
+.stat-bars li { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.stat-bar-name { color: var(--secondary); font-size: 12px; }
+.stat-bar-track { height: 10px; overflow: hidden; border-radius: 0 4px 4px 0; background: #18301f; }
+.stat-bar-track span { height: 100%; display: block; border-radius: 0 4px 4px 0; background: var(--chart-actual); }
+.stat-bar-value { min-width: 92px; color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.stat-bar-value strong { color: var(--text); font: 700 12px/1 var(--display); }
+
+/* Activity grid: weeks as columns, Monday at the top. */
+.activity { display: grid; gap: 8px; }
+.activity-summary { margin: -4px 0 0; color: var(--secondary); font-size: 12px; }
+.activity-frame { position: relative; justify-self: start; max-width: 100%; }
+.activity-grid { display: flex; gap: 4px; }
+.activity-week { display: grid; grid-template-rows: repeat(7, 16px); gap: 4px; }
+.activity-cell { width: 16px; height: 16px; display: block; border-radius: 4px; background: var(--activity-0); }
+.activity-cell.level-1 { background: var(--activity-1); }
+.activity-cell.level-2 { background: var(--activity-2); }
+.activity-cell.level-3 { background: var(--activity-3); }
+.activity-cell.level-4 { background: var(--activity-4); }
+.activity-cell.level-future { background: transparent; }
+.activity-grid .activity-cell:not(.level-future):hover { outline: 2px solid var(--text); outline-offset: 1px; }
+.activity-tooltip { min-width: 0; top: auto; display: block; white-space: nowrap; transform: translate(-50%, calc(-100% - 8px)); }
+.activity-tooltip small { margin-left: 6px; }
+.activity-legend { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
+.activity-legend span:first-child { margin-right: 4px; }
+.activity-legend span:last-child { margin-left: 4px; }
+.activity-legend .activity-cell { width: 12px; height: 12px; border-radius: 3px; }
+
+/* The achievement moment */
+.achievement-moment { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 20px; }
+.moment-backdrop { position: absolute; inset: 0; border: 0; background: radial-gradient(circle at 50% 45%, rgb(20 40 26 / 92%), rgb(4 6 10 / 94%)); cursor: default; animation: fade-in .25s ease both; }
+.moment-card { width: min(460px, 100%); position: relative; padding: 30px 26px 26px; display: grid; justify-items: center; gap: 10px; text-align: center; outline: 0; animation: moment-in .5s cubic-bezier(.2, .9, .3, 1.2) both; }
+.moment-card h2 { margin: 0; font: 760 30px/1.1 var(--display); letter-spacing: -.02em; }
+.moment-card > p:not(.eyebrow) { margin: 0 0 8px; color: var(--secondary); font-size: 15px; line-height: 1.5; }
+.moment-badges { margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; list-style: none; }
+.moment-badges li { width: 84px; height: 84px; display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--badge) 60%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--badge) 16%, transparent); color: var(--badge); box-shadow: 0 0 40px color-mix(in srgb, var(--badge) 45%, transparent); animation: moment-glow 1.6s ease-in-out infinite alternate; }
+.moment-badges li:not(:only-child) { width: 60px; height: 60px; }
+@keyframes moment-in { from { transform: scale(.85); opacity: 0; } }
+@keyframes moment-glow { to { box-shadow: 0 0 64px color-mix(in srgb, var(--badge) 65%, transparent); } }
+@media (prefers-reduced-motion: reduce) {
+  .moment-backdrop, .moment-card, .moment-badges li { animation: none; }
+}
+
+@media (max-width: 820px) {
+  .stat-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stats-columns { grid-template-columns: 1fr; }
+}
+@media (max-width: 580px) {
+  .stats-dialog { width: 100%; height: 100vh; height: 100dvh; border: 0; border-radius: 0; }
+  .stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-tiles dd { font-size: 19px; }
+  .gauntlet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .badge { padding: 9px; grid-template-columns: 32px minmax(0, 1fr); gap: 8px; align-items: start; }
+  .badge-icon { width: 32px; height: 32px; }
+  .badge-icon svg { width: 16px; height: 16px; }
+  .stat-bars li { grid-template-columns: 84px minmax(0, 1fr) auto; gap: 8px; }
+  .stat-bar-value { min-width: 78px; }
+  .activity-week { grid-template-rows: repeat(7, 15px); gap: 3px; }
+  .activity-grid { gap: 3px; }
+  .activity-grid .activity-cell { width: 15px; height: 15px; }
+  .chart-table summary { min-height: 44px; }
+}

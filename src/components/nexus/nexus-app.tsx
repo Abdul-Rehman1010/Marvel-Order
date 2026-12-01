@@ -47,6 +47,8 @@ import type { FirstScreen } from "@/lib/first-screen";
 import { ACTIVE_MISSION, countsTowardReadiness, isMissionFinale, missionFinale, missionLocalMoment, missionMoment, missionStats } from "@/lib/missions";
 import { backToFullPath, essentialSet, switchToEssentialAction, titlesToSkip, triageSkips } from "@/lib/triage";
 import { budgetMinutesUntil, localDate, utcDate, watchQueue } from "@/lib/engine/schedule";
+import { achievements, newlyEarned, type Achievement } from "@/lib/engine/achievements";
+import { dayIn } from "@/lib/engine/stats";
 import { isEssential } from "@/lib/catalogue/tiers";
 import { normalizeWatchTitle } from "@/lib/watch-links";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -59,6 +61,8 @@ import { AccountPanel } from "@/components/nexus/account-panel";
 import { SkipConfirmation } from "@/components/nexus/skip-confirmation";
 import { CatchUpWizard, type CatchUpFailure } from "@/components/nexus/catch-up-wizard";
 import { PlanPanel } from "@/components/nexus/plan-panel";
+import { StatsPanel } from "@/components/nexus/stats-panel";
+import { AchievementMoment } from "@/components/nexus/achievement-moment";
 import { TriageDialog } from "@/components/nexus/triage-dialog";
 import { ArchiveList, isPhaseCollapsed, satisfiedPhases } from "@/components/nexus/archive-list";
 import { ArchiveToolbar, type FormatFilter, type ProgressFilter, type RequirementFilter } from "@/components/nexus/archive-toolbar";
@@ -76,6 +80,9 @@ import { UnwatchConfirmation } from "@/components/nexus/unwatch-confirmation";
 type User = { id: string; username: string };
 
 const browserApiRequest: NexusApiRequest = (path, init) => fetch(path, init);
+
+/** The viewer's time zone, for the days of streaks and stats (3.4). Only call it in the browser. */
+const viewerTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 /**
  * The mission the dashboard counts down to (3.1, src/lib/missions.ts) and the title it ends on. The
@@ -173,6 +180,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   const accountOpen = url.view === "account";
   const catchUpOpen = url.view === "catchup";
   const planOpen = url.view === "plan";
+  const statsOpen = url.view === "stats";
   // The lore guide stays mounted after `view=lore` leaves the URL, until its exit animation ends.
   const loreRequested = url.view === "lore";
   const [loreOpen, setLoreMounted] = useState(loreRequested);
@@ -205,6 +213,9 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   // Per-device view preferences (2.7, src/lib/client/prefs.ts): the defaults until hydration.
   const [viewMode, setViewMode] = useViewMode();
   const [collapsedPhases, setPhaseCollapsed] = useCollapsedPhases();
+  // Achievements an action just earned (3.4): a short full-screen moment instead of the milestone toast.
+  const [moment, setMoment] = useState<Achievement[] | null>(null);
+  const closeMoment = useCallback(() => setMoment(null), []);
   // The Plan's viewing budget (3.3, per device): 2 hours a day until hydration.
   const [planBudget] = usePlanBudget();
   const [nextCardVisible, setNextCardVisible] = useState(true);
@@ -348,7 +359,8 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
    */
   function runAction(action: Action, confirmCleared?: readonly string[], options: { quiet?: boolean } = {}): DispatchResult {
     // The skips on screen before the action: an Undo can then restore a skip the action ends.
-    const previousSkips = store.getSnapshot().state.skips;
+    const previousState = store.getSnapshot().state;
+    const previousSkips = previousState.skips;
     const result = store.dispatch(action, { confirmCleared });
     if (!result.ok) {
       if (options.quiet) return result;
@@ -367,7 +379,16 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
     setDelightToasts((current) =>
       current.filter((toast) => toast.kind !== "unlock" || (isOutstanding(toast.item, result.after) && lockReason(toast.item, result.after, at) === null)),
     );
-    const toasts = actionToasts(action, result.before, result.after, at, previousSkips);
+    let toasts = actionToasts(action, result.before, result.after, at, previousSkips);
+    // An achievement earned (3.4) upgrades the milestone toast to the full-screen moment. A bulk
+    // action's one summary toast stays, as a plain one.
+    const zone = viewerTimeZone();
+    const day = dayIn(at, zone);
+    const earned = newlyEarned(achievements(previousState, result.before, day, zone), achievements(store.getSnapshot().state, result.after, day, zone));
+    if (earned.length) {
+      setMoment(earned);
+      toasts = toasts.flatMap((toast) => (toast.kind !== "milestone" ? [toast] : action.type === "bulk" ? [{ ...toast, kind: "checkpoint" as const }] : []));
+    }
     // The toast with Undo goes last: phones show only the newest two, and Undo must stay reachable.
     const hasUndo = (toast: ToastSpec) => toast.kind === "checkpoint" && Boolean(toast.undo);
     for (const toast of [...toasts.filter((toast) => !hasUndo(toast)), ...toasts.filter(hasUndo)]) pushDelightToast(toast, toastLifetime(toast));
@@ -590,7 +611,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
     }
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
-      const anotherDialogOpen = Boolean(selected || loreOpen || pendingUnwatch || pendingSkip || accountOpen || catchUpOpen || planOpen || filtersOpen || triageOpen);
+      const anotherDialogOpen = Boolean(selected || loreOpen || pendingUnwatch || pendingSkip || accountOpen || catchUpOpen || planOpen || statsOpen || moment || filtersOpen || triageOpen);
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (anotherDialogOpen) return;
@@ -621,7 +642,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [paletteOpen, selected, loreOpen, pendingUnwatch, pendingSkip, accountOpen, catchUpOpen, planOpen, filtersOpen, triageOpen, nextRequired, selectUniverse, openTitle, openInUrl]);
+  }, [paletteOpen, selected, loreOpen, pendingUnwatch, pendingSkip, accountOpen, catchUpOpen, planOpen, statsOpen, moment, filtersOpen, triageOpen, nextRequired, selectUniverse, openTitle, openInUrl]);
 
   if (loading) return <LoadingScreen />;
   if (loadError) return <main className="loading-screen error-screen"><Zap size={34} /><p className="eyebrow">ARCHIVE LINK INTERRUPTED</p><h1>{loadError}</h1><button className="primary-action" onClick={loadProgress}>Retry connection <ArrowRight size={17} /></button></main>;
@@ -630,6 +651,8 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   const daysUntilDoomsday = Math.max(0, Math.ceil(((hydrated ? missionLocalMoment(MISSION) : missionMoment(MISSION)) - now) / 86400000));
   // The viewer's calendar day for the Plan (3.3); the UTC day until hydration, like the countdown.
   const today = hydrated ? localDate(now) : utcDate(now);
+  // The days of streaks and stats (3.4): the viewer's time zone, UTC until hydration.
+  const timeZone = hydrated ? viewerTimeZone() : "UTC";
   // The Essential-path dialog has something to offer: titles it would skip, or skips it made.
   const canTriage = !doomsdayComplete && (onEssentialPath || titlesToSkip(MISSION, viewing).length > 0);
   const offline = progress.status === "offline";
@@ -647,6 +670,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
         offline={offline}
         onOpenLore={() => openInUrl({ view: "lore" })}
         onOpenPlan={() => openInUrl({ view: "plan" })}
+        onOpenStats={() => openInUrl({ view: "stats" })}
         onOpenAccount={() => openInUrl({ view: "account" })}
         onOpenCatchUp={() => openCatchUp()}
         onOpenSearch={() => setPaletteOpen(true)}
@@ -795,6 +819,17 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
           onEssentialPath={onEssentialPath}
         />
       )}
+      {statsOpen && (
+        <StatsPanel
+          mission={MISSION}
+          state={viewingState}
+          index={viewing}
+          now={now}
+          today={dayIn(now, timeZone)}
+          timeZone={timeZone}
+          onClose={closeOverlay}
+        />
+      )}
       {triageOpen && (
         <TriageDialog
           mission={MISSION}
@@ -837,9 +872,10 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
           onCatchUp={() => openCatchUp()}
         />
       )}
+      {moment && <AchievementMoment earned={moment} onClose={closeMoment} />}
       {notice && <div className="toast" role="status" aria-live="polite"><Zap size={16} /> {notice}</div>}
       <ToastStack toasts={delightToasts} onDismiss={dismissDelightToast} onOpenItem={openArchiveItem} onUndo={undoCheckpoint} />
-      {nextRequired && !nextCardVisible && !selected && !loreOpen && !paletteOpen && !accountOpen && !planOpen && !filtersOpen && !triageOpen && (
+      {nextRequired && !nextCardVisible && !selected && !loreOpen && !paletteOpen && !accountOpen && !planOpen && !statsOpen && !moment && !filtersOpen && !triageOpen && (
         <button
           className="jump-pill"
           onClick={() => {
