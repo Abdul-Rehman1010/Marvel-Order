@@ -75,6 +75,25 @@ describe("the Plan", () => {
     expect(JSON.parse(window.localStorage.getItem(PLAN_BUDGET_KEY)!)).toEqual({ weekdayMinutes: 180, weekendMinutes: 300 });
   });
 
+  it("the Custom minutes box can be cleared and retyped without a stuck 0", () => {
+    renderPlan(watchedState(["iron-man"]));
+    const weeknights = screen.getByRole("group", { name: "Weeknights (Mon–Fri)" });
+    fireEvent.click(within(weeknights).getByRole("button", { name: "Custom" }));
+    const box = within(weeknights).getByRole("spinbutton") as HTMLInputElement;
+    expect(box.value).toBe("120");
+    // Cleared: the box is empty and the saved budget is unchanged.
+    act(() => fireEvent.change(box, { target: { value: "" } }));
+    expect(box.value).toBe("");
+    expect(window.localStorage.getItem(PLAN_BUDGET_KEY)).toBeNull();
+    act(() => fireEvent.change(box, { target: { value: "45" } }));
+    expect(box.value).toBe("45");
+    expect(JSON.parse(window.localStorage.getItem(PLAN_BUDGET_KEY)!)).toMatchObject({ weekdayMinutes: 45 });
+    // Left empty, the box shows the saved number again.
+    act(() => fireEvent.change(box, { target: { value: "" } }));
+    fireEvent.blur(box);
+    expect(box.value).toBe("45");
+  });
+
   it("offers what fits in the minutes chosen, and the Essential path", () => {
     const onOpenTriage = vi.fn();
     renderPlan(watchedState(["iron-man"]), { onOpenTriage });

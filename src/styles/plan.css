@@ -12,8 +12,8 @@
 .plan-triage { justify-self: start; border-color: rgb(240 199 94 / 52%); background: rgb(240 199 94 / 10%); color: var(--gold); }
 .plan-triage:hover { background: rgb(240 199 94 / 18%); color: var(--gold); }
 
-.plan-budget { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.plan-budget-row { min-width: 0; margin: 0; padding: 0; display: grid; gap: 7px; border: 0; }
+.plan-budget { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px; }
+.plan-budget-row { min-width: 0; margin: 0; padding: 0; display: grid; align-content: start; gap: 7px; border: 0; }
 .plan-budget-row legend { margin-bottom: 7px; padding: 0; color: var(--muted); font: 700 11px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; }
 .plan-segments { padding: 3px; display: flex; flex-wrap: wrap; gap: 2px; justify-self: start; border: 1px solid var(--border); border-radius: 10px; background: var(--base); }
 .plan-segments button { min-width: 44px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--secondary); cursor: pointer; font: 650 12px/1 var(--display); white-space: nowrap; transition: .16s ease; }

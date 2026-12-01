@@ -491,7 +491,7 @@ Titles in `code` are catalogue ids. "Full account" means every released unit wat
 - `src/lib/engine/wrapped.ts`: totals, first and latest watch, days active, longest streak, biggest single day, readiness, skipped count, achievements.
 - `wrapped-view.tsx` (`view=wrapped`), offered from Stats, on release day, and after the finale is marked.
 - `GET /api/share-card?variant=progress|wrapped` → 1200×630 PNG via `ImageResponse` (as the icon routes in `src/app/icon-192.png/route.tsx` already do): brand mark, "P% ready for Doomsday", hours watched, days left; the username only if `name=1`. "Share" uses the Web Share API with the file where supported, otherwise downloads it.
-- [ ] Acceptance: route test returns a PNG for a signed-in user and 401 otherwise; screenshot of the card.
+- [x] Acceptance: route test returns a PNG for a signed-in user and 401 otherwise; screenshot of the card. *(Done 2026-12-02: `tests/api/share-card.test.ts`; the card is saved by `tests/e2e/wrapped.spec.ts` as `.tmp/shots/<project>/25-share-card.png`. Marking the finale opens Wrapped (gap C34 solved). See the 3.5 record.)*
 
 ### M4 — Reach
 
@@ -1449,7 +1449,7 @@ Each package appends here when it is done: what changed, anything that differs f
 - A throw-away spec scrolled the whole lore guide in 13 steps at all three sizes: no text under 11 px (deleted afterwards). Looked at: the dashboard at 1440 and 390, the phone drawer, the first lore screen at 390, and contact sheets of the lore guide at 390 and 1440. The only clipping was the "MARVEL" chip, fixed.
 - `marvel-vault.db` was not used by any run of this package. `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched. No commit or push.
 
-### M3 — The deadline (in progress: 3.1 and 3.2 on 2026-12-01; 3.3 and 3.4 on 2026-12-02)
+### M3 — The deadline (done: 3.1 and 3.2 on 2026-12-01; 3.3, 3.4 and 3.5 on 2026-12-02; M3 complete)
 
 **3.1 Mission model and the finale checkpoint** (Opus, 2026-12-01).
 
@@ -1768,3 +1768,50 @@ Each package appends here when it is done: what changed, anything that differs f
   - The sign-in screen's two glass panels and the locked-poster colour filter are unchanged.
 - After: 16.7 ms a frame (60 fps) in the drawer, the catch-up list, Stats and the main page. With the processor slowed 4×, long lists still drop some frames (gap C41).
 - Checks: `npm test` 454 passed (one run straight after the build had 2 failures that did not repeat in four runs, gap G15); browser suite 135 passed, 6 skipped; layout numbers unchanged (1440 664 / 6,278 px, 1366 663 / 6,277 px, 390 922 / 12,274 px), text under 11 px 0, no overflow; the drawer and catch-up screenshots looked at.
+
+**Plan fix: the Custom budget** (Opus, 2026-12-02; the owner's report).
+- Choosing Custom for weeknights made the weekend buttons very tall. The two budget rows share a grid row, and the weekend row stretched to the weeknight row's new height. Both rows now keep their own height (`plan.css`).
+- Clearing the minutes box saved 0 and showed "0", and typing then gave "045". The box now keeps what is typed while it has focus. An empty box changes nothing, and the saved number comes back when the box loses focus.
+- Tested in `tests/unit/plan-panel.test.tsx` and checked in the browser at 1440 and 390.
+
+**3.5 Doomsday Wrapped and the share card** (Opus, 2026-12-02).
+
+*What exists now.*
+- **`src/lib/engine/wrapped.ts`** (pure):
+  - totals (catch-up included);
+  - first and latest watch, days active, longest streak and biggest single day (rows marked as watched, not catch-up);
+  - readiness, titles still skipped, achievements earned, and whether the finale is watched;
+  - `safeTimeZone` for the card's `tz`.
+- **`components/nexus/wrapped-view.tsx`** (`view=wrapped`). It opens:
+  - from Stats ("Doomsday Wrapped and the share card");
+  - from the billboard once the countdown reaches zero or the finale is watched;
+  - by itself when the finale is marked (gap C34 is solved). A Soul Stone moment, if earned, shows over it.
+- **What the view shows**:
+  - hours watched as the hero figure, then the facts and the achievements earned;
+  - the share card with a Wrapped/Progress choice and "Show my username" (off by default);
+  - Share, which uses the Web Share API with the PNG where the browser can share files, and otherwise downloads it and says so;
+  - Download.
+  - The preview is drawn after hydration, when the viewer's time zone is known.
+- **`GET /api/share-card?variant=progress|wrapped[&name=1][&tz=…]`**: a 1200×630 PNG via `ImageResponse` (read from `node_modules/next/dist/docs/01-app/03-api-reference/04-functions/image-response.md`).
+  - It shows the brand mark, "P% ready for Doomsday" with a bar, and a row of figures (gap D38).
+  - The username appears only with `name=1`.
+  - It returns 401 without a session and 400 for an unknown variant, with `Cache-Control: private, no-store`.
+
+*Tests.*
+- `tests/api/share-card.test.ts` (2): a PNG for a signed-in user, checked by signature and size, for both variants, with the name, and with a good or bad time zone; 401 signed out; 400 for an unknown variant.
+- `tests/unit/wrapped.test.tsx` (7):
+  - the numbers, with catch-up kept out of first, latest, days, streak and biggest day;
+  - an empty history, and the finale watched;
+  - time-zone checking;
+  - the view's facts and achievements, and the card's address as the controls change;
+  - the billboard's Wrapped button.
+- `tests/e2e/wrapped.spec.ts` (3 sizes):
+  - from Stats: the card loads at 1200 px wide; Download gives a 1200×630 PNG, saved as `.tmp/shots/<project>/25-share-card.png`; Share falls back to a download where files cannot be shared; Back closes it.
+  - with the browser's clock on 18 December: the billboard offers Wrapped, and marking the finale opens it under the Soul Stone moment.
+
+**Verification after 3.5, 2026-12-02** (scratch databases only):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 464 passed in 26 files; `npm run build`: OK.
+- Browser suite against a production build: 141 passed, 6 skipped, in 6.8 minutes. 1440 664 / 6,278 px and 1366 663 / 6,277 px unchanged; on the phone 978 / 12,368 px (was 922 / 12,274) because of the owner's new watch links, not this package (gap C44). Text under 11 px 0; no overflow.
+- Looked at: the share card (1440 run), Wrapped at 1440 and 390, and the Plan's budget rows at 1440 and 390.
+- `marvel-vault.db` was not used by any run of this package. `src/lib/watch-links.ts` and `public/watch-links.csv` untouched.
+- Committed and pushed with the Plan fix, once, at the owner's request.

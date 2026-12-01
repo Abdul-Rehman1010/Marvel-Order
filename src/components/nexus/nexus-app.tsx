@@ -63,6 +63,7 @@ import { CatchUpWizard, type CatchUpFailure } from "@/components/nexus/catch-up-
 import { PlanPanel } from "@/components/nexus/plan-panel";
 import { StatsPanel } from "@/components/nexus/stats-panel";
 import { AchievementMoment } from "@/components/nexus/achievement-moment";
+import { WrappedView } from "@/components/nexus/wrapped-view";
 import { TriageDialog } from "@/components/nexus/triage-dialog";
 import { ArchiveList, isPhaseCollapsed, satisfiedPhases } from "@/components/nexus/archive-list";
 import { ArchiveToolbar, type FormatFilter, type ProgressFilter, type RequirementFilter } from "@/components/nexus/archive-toolbar";
@@ -181,6 +182,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   const catchUpOpen = url.view === "catchup";
   const planOpen = url.view === "plan";
   const statsOpen = url.view === "stats";
+  const wrappedOpen = url.view === "wrapped";
   // The lore guide stays mounted after `view=lore` leaves the URL, until its exit animation ends.
   const loreRequested = url.view === "lore";
   const [loreOpen, setLoreMounted] = useState(loreRequested);
@@ -385,6 +387,8 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
     const zone = viewerTimeZone();
     const day = dayIn(at, zone);
     const earned = newlyEarned(achievements(previousState, result.before, day, zone), achievements(store.getSnapshot().state, result.after, day, zone));
+    // Marking the finale opens Doomsday Wrapped (3.5); an achievement moment shows over it.
+    if (!isWatchedComplete(FINALE, result.before) && isWatchedComplete(FINALE, result.after)) openInUrl({ view: "wrapped" });
     if (earned.length) {
       setMoment(earned);
       toasts = toasts.flatMap((toast) => (toast.kind !== "milestone" ? [toast] : action.type === "bulk" ? [{ ...toast, kind: "checkpoint" as const }] : []));
@@ -611,7 +615,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
     }
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
-      const anotherDialogOpen = Boolean(selected || loreOpen || pendingUnwatch || pendingSkip || accountOpen || catchUpOpen || planOpen || statsOpen || moment || filtersOpen || triageOpen);
+      const anotherDialogOpen = Boolean(selected || loreOpen || pendingUnwatch || pendingSkip || accountOpen || catchUpOpen || planOpen || statsOpen || wrappedOpen || moment || filtersOpen || triageOpen);
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (anotherDialogOpen) return;
@@ -642,7 +646,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [paletteOpen, selected, loreOpen, pendingUnwatch, pendingSkip, accountOpen, catchUpOpen, planOpen, statsOpen, moment, filtersOpen, triageOpen, nextRequired, selectUniverse, openTitle, openInUrl]);
+  }, [paletteOpen, selected, loreOpen, pendingUnwatch, pendingSkip, accountOpen, catchUpOpen, planOpen, statsOpen, wrappedOpen, moment, filtersOpen, triageOpen, nextRequired, selectUniverse, openTitle, openInUrl]);
 
   if (loading) return <LoadingScreen />;
   if (loadError) return <main className="loading-screen error-screen"><Zap size={34} /><p className="eyebrow">ARCHIVE LINK INTERRUPTED</p><h1>{loadError}</h1><button className="primary-action" onClick={loadProgress}>Retry connection <ArrowRight size={17} /></button></main>;
@@ -653,6 +657,8 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   const today = hydrated ? localDate(now) : utcDate(now);
   // The days of streaks and stats (3.4): the viewer's time zone, UTC until hydration.
   const timeZone = hydrated ? viewerTimeZone() : "UTC";
+  // Doomsday Wrapped (3.5) is offered on the billboard from release day on, or once the finale is watched.
+  const wrappedOffered = daysUntilDoomsday === 0 || isWatchedComplete(FINALE, viewing);
   // The Essential-path dialog has something to offer: titles it would skip, or skips it made.
   const canTriage = !doomsdayComplete && (onEssentialPath || titlesToSkip(MISSION, viewing).length > 0);
   const offline = progress.status === "offline";
@@ -695,6 +701,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
         onMark={(item, episode) => toggle(item, episode, true)}
         onOpen={openTitle}
         onOpenItem={openArchiveItem}
+        onOpenWrapped={wrappedOffered ? () => openInUrl({ view: "wrapped" }) : undefined}
       />
 
       <section className="dashboard-content page-top">
@@ -828,8 +835,10 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
           today={dayIn(now, timeZone)}
           timeZone={timeZone}
           onClose={closeOverlay}
+          onOpenWrapped={() => openInUrl({ view: "wrapped" })}
         />
       )}
+      {wrappedOpen && <WrappedView mission={MISSION} state={viewingState} now={now} timeZone={timeZone} onClose={closeOverlay} />}
       {triageOpen && (
         <TriageDialog
           mission={MISSION}
@@ -875,7 +884,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
       {moment && <AchievementMoment earned={moment} onClose={closeMoment} />}
       {notice && <div className="toast" role="status" aria-live="polite"><Zap size={16} /> {notice}</div>}
       <ToastStack toasts={delightToasts} onDismiss={dismissDelightToast} onOpenItem={openArchiveItem} onUndo={undoCheckpoint} />
-      {nextRequired && !nextCardVisible && !selected && !loreOpen && !paletteOpen && !accountOpen && !planOpen && !statsOpen && !moment && !filtersOpen && !triageOpen && (
+      {nextRequired && !nextCardVisible && !selected && !loreOpen && !paletteOpen && !accountOpen && !planOpen && !statsOpen && !wrappedOpen && !moment && !filtersOpen && !triageOpen && (
         <button
           className="jump-pill"
           onClick={() => {

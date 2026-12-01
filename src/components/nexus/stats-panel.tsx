@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Building2, Dna, Flame, Gem, Trophy, X } from "lucide-react";
+import { BarChart3, Building2, Dna, Flame, Gem, PartyPopper, Trophy, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 
 import { MCU_CONTENT, UNIVERSE_CONTENT, type ContentItem } from "@/lib/content";
@@ -366,6 +366,7 @@ export function StatsPanel({
   today,
   timeZone,
   onClose,
+  onOpenWrapped,
 }: {
   mission: Mission;
   state: ViewingState;
@@ -375,6 +376,8 @@ export function StatsPanel({
   today: string;
   timeZone: string;
   onClose: () => void;
+  /** Opens Doomsday Wrapped (3.5). */
+  onOpenWrapped?: () => void;
 }) {
   const dialogRef = useDialogBehavior(onClose);
   const totals = useMemo(() => watchTotals(state, index, [...UNIVERSE_CONTENT.mcu, ...UNIVERSE_CONTENT.xmen, ...UNIVERSE_CONTENT.street]), [state, index]);
@@ -410,6 +413,11 @@ export function StatsPanel({
               <div key={tile.label}><dt>{tile.label}</dt><dd>{tile.value}</dd></div>
             ))}
           </dl>
+          {onOpenWrapped && (
+            <button type="button" className="secondary-action stats-wrapped-entry" onClick={onOpenWrapped}>
+              <PartyPopper size={16} /> {mission.shortTitle} Wrapped and the share card
+            </button>
+          )}
           <p className="stats-note">Streaks count days with something marked as you watched it; titles marked by catch-up are in the totals but not the streaks.</p>
 
           <Gauntlet list={list} />

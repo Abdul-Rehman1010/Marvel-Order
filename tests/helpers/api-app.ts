@@ -54,6 +54,7 @@ export async function newApp(folder: string) {
     deleteAccount: (await import("@/app/api/account/route")).DELETE,
     getProgress: (await import("@/app/api/progress/route")).GET,
     postProgress: (await import("@/app/api/progress/route")).POST,
+    shareCard: (await import("@/app/api/share-card/route")).GET,
   };
   const { db } = await import("@/lib/db");
   openClients.push(db);

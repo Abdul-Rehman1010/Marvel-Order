@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CalendarClock, ChevronRight, ExternalLink, Info, LockKeyhole, Play } from "lucide-react";
+import { ArrowRight, CalendarClock, ChevronRight, ExternalLink, Info, LockKeyhole, PartyPopper, Play } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { dateLabel, nextEpisodeOf, visibleLock } from "@/components/nexus/helpers";
@@ -28,6 +28,8 @@ type Chip =
  * The mission finale (3.1) gets its own eyebrow, and its action reads "Mark Avengers: Doomsday
  * watched" (package 3.5 makes it open Wrapped).
  *
+ * Once the countdown reaches zero, or the finale is watched, it also offers Doomsday Wrapped (3.5).
+ *
  * The chips follow the Plan's watch queue (3.3): when the next title in the queue is another
  * universe's next title, its chip comes first and reads "next in your plan".
  */
@@ -48,6 +50,7 @@ export function UpNextHero({
   onMark,
   onOpen,
   onOpenItem,
+  onOpenWrapped,
 }: {
   universe: Universe;
   /** The active tab's titles, in watch order. */
@@ -73,7 +76,14 @@ export function UpNextHero({
   onOpen: (item: ContentItem) => void;
   /** Opens a title on its own tab (chips and "Go to"). */
   onOpenItem: (item: ContentItem) => void;
+  /** Opens Doomsday Wrapped; given from release day on, or once the finale is watched. */
+  onOpenWrapped?: () => void;
 }) {
+  const wrappedButton = onOpenWrapped ? (
+    <button type="button" className="secondary-action up-next-details up-next-wrapped" onClick={onOpenWrapped}>
+      <PartyPopper size={16} /> {ACTIVE_MISSION.shortTitle} Wrapped
+    </button>
+  ) : null;
   const label = UNIVERSE_LABEL[universe];
   const required = items.filter((item) => item.required);
   const position = next ? required.indexOf(next) + 1 : required.length;
@@ -140,6 +150,7 @@ export function UpNextHero({
                     Watch <ExternalLink size={15} />
                   </a>
                 )}
+                {wrappedButton}
               </div>
             </>
           ) : (
@@ -155,6 +166,7 @@ export function UpNextHero({
                     ? "Every required title is watched. The timeline is yours."
                     : `Every required title here is watched. Continue in another archive to finish ${ACTIVE_MISSION.shortTitle} readiness.`}
               </p>
+              {wrappedButton && <div className="up-next-actions">{wrappedButton}</div>}
             </>
           )}
           {chips.length > 0 && (

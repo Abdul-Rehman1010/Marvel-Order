@@ -70,6 +70,10 @@ function BudgetRow({ label, minutes, onChange }: { label: string; minutes: numbe
   const preset = (PRESETS as readonly number[]).includes(minutes);
   const [customOpen, setCustomOpen] = useState(!preset);
   const custom = customOpen || !preset;
+  // What is typed in the minutes box while it has focus. It can be empty while the viewer types a
+  // new number: an empty box changes nothing (it would otherwise save 0 and show "0"), and the
+  // saved number comes back when the box loses focus.
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <fieldset className="plan-budget-row">
       <legend>{label}</legend>
@@ -98,11 +102,15 @@ function BudgetRow({ label, minutes, onChange }: { label: string; minutes: numbe
             min={0}
             max={MAX_BUDGET_MINUTES}
             step={15}
-            value={minutes}
+            value={draft ?? String(minutes)}
             onChange={(event) => {
-              const value = Number(event.target.value);
+              const text = event.target.value;
+              setDraft(text);
+              if (text.trim() === "") return;
+              const value = Number(text);
               if (Number.isFinite(value)) onChange(Math.min(MAX_BUDGET_MINUTES, Math.max(0, Math.round(value))));
             }}
+            onBlur={() => setDraft(null)}
           />
           <span>minutes</span>
         </label>

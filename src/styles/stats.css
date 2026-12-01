@@ -141,3 +141,30 @@
   .activity-grid .activity-cell { width: 15px; height: 15px; }
   .chart-table summary { min-height: 44px; }
 }
+
+/* Doomsday Wrapped (package 3.5): it shares the Stats frame. */
+.wrapped-hero { padding: 22px; display: grid; gap: 6px; border: 1px solid rgb(168 255 96 / 34%); border-radius: 16px; background: linear-gradient(135deg, rgb(168 255 96 / 10%), var(--base)); }
+.wrapped-hero strong { color: var(--text); font: 760 56px/1 var(--display); letter-spacing: -.02em; }
+.wrapped-hero span { color: var(--secondary); font-size: 14px; }
+.wrapped-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.wrapped-facts div { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--base); }
+.wrapped-facts dt { color: var(--muted); font-size: 12px; }
+.wrapped-facts dd { margin: 6px 0 0; color: var(--text); font: 700 17px/1.25 var(--display); overflow-wrap: anywhere; }
+.wrapped-facts dd.wrapped-note { margin-top: 3px; color: var(--muted); font: 500 12px/1.3 var(--body); }
+.wrapped-badges { margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }
+.wrapped-badges li { padding: 6px 12px 6px 6px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid color-mix(in srgb, var(--badge) 45%, var(--border)); border-radius: 99px; background: var(--base); font: 650 13px/1.2 var(--display); }
+.wrapped-badges .badge-icon { width: 32px; height: 32px; }
+.wrapped-card-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.wrapped-name { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; color: var(--secondary); cursor: pointer; font-size: 13px; }
+.wrapped-name input { width: 18px; height: 18px; accent-color: var(--global); }
+.wrapped-card { aspect-ratio: 1200 / 630; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--canvas); }
+.wrapped-card img { width: 100%; height: 100%; display: block; }
+.wrapped-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.wrapped-status { min-height: 18px; margin: 0; color: var(--secondary); font-size: 12px; }
+.stats-wrapped-entry { justify-self: start; }
+.up-next-wrapped { border-color: rgb(240 199 94 / 52%) !important; color: var(--gold) !important; }
+@media (max-width: 580px) {
+  .wrapped-hero strong { font-size: 44px; }
+  .wrapped-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wrapped-actions > * { flex: 1 1 auto; }
+}
