@@ -3,9 +3,8 @@
 import { Check, Route, SkipForward, Undo2, X } from "lucide-react";
 import { useId, useState } from "react";
 
-import { formatMinutes } from "@/components/nexus/pace-planner";
 import type { ContentItem } from "@/lib/catalogue/types";
-import { formatDuration, formatRuntimeOf } from "@/lib/engine/format";
+import { formatDuration, formatMinutes, formatRuntimeOf } from "@/lib/engine/format";
 import { formatReleaseDate } from "@/lib/engine/release";
 import type { ViewingState } from "@/lib/engine/state";
 import type { Mission } from "@/lib/missions";
@@ -35,7 +34,7 @@ function PathColumn({ name, summary, availableHours }: { name: string; summary: 
 }
 
 /**
- * The Essential-path dialog (package 3.2), opened from the pace panel. It compares the full
+ * The Essential-path dialog (package 3.2), opened from the Plan (3.3). It compares the full
  * required path with the Essential path for the hours the viewer says they have, then offers:
  * - "Switch to the Essential path": after a confirmation listing them, one `bulk` skip (reason
  *   "triage") of every recommended title still to watch;
@@ -47,7 +46,7 @@ export function TriageDialog({
   mission,
   state,
   daysLeft,
-  budgetMinutes,
+  availableMinutes,
   onClose,
   onSwitch,
   onBackToFull,
@@ -56,8 +55,8 @@ export function TriageDialog({
   state: ViewingState;
   /** Whole days until the mission date (0 once the countdown is over). */
   daysLeft: number;
-  /** The pace planner's nightly budget, used for the starting number of hours. */
-  budgetMinutes: number;
+  /** What the Plan's viewing budget (3.3) gives until the mission date: the starting number of hours. */
+  availableMinutes: number;
   onClose: () => void;
   /** Dispatches the switch; the dialog closes. */
   onSwitch: () => void;
@@ -65,7 +64,7 @@ export function TriageDialog({
 }) {
   const dialogRef = useDialogBehavior(onClose);
   const sliderId = useId();
-  const startHours = Math.max(0, Math.round((budgetMinutes * daysLeft) / 60));
+  const startHours = Math.max(0, Math.round(availableMinutes / 60));
   const [hours, setHours] = useState(startHours);
   const [view, setView] = useState<"compare" | "confirm" | "result">("compare");
   const [result, setResult] = useState<BackToFullResult | null>(null);

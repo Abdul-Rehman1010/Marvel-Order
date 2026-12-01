@@ -1,0 +1,63 @@
+/* Package 3.3: the Plan (view=plan). It uses the catch-up wizard's frame (header, scrolling body, footer). */
+.plan-dialog .catchup-header h2 { margin-right: 60px; }
+.plan-finish { margin: 8px 60px 0 0; color: var(--complete); font: 650 14px/1.4 var(--display); }
+.plan-finish.late { color: var(--error); }
+.plan-body { display: grid; align-content: start; gap: 18px; }
+.plan-section { display: grid; gap: 10px; }
+.plan-section h3 { margin: 0; font: 700 15px/1.25 var(--display); }
+.plan-summary { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--base); }
+.plan-summary ul { margin: 0; padding: 0; display: grid; gap: 8px; list-style: none; }
+.plan-summary li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; color: var(--secondary); font-size: 13px; line-height: 1.45; }
+.plan-summary li svg { margin-top: 2px; color: var(--global); }
+.plan-triage { justify-self: start; border-color: rgb(240 199 94 / 52%); background: rgb(240 199 94 / 10%); color: var(--gold); }
+.plan-triage:hover { background: rgb(240 199 94 / 18%); color: var(--gold); }
+
+.plan-budget { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.plan-budget-row { min-width: 0; margin: 0; padding: 0; display: grid; gap: 7px; border: 0; }
+.plan-budget-row legend { margin-bottom: 7px; padding: 0; color: var(--muted); font: 700 11px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.plan-segments { padding: 3px; display: flex; flex-wrap: wrap; gap: 2px; justify-self: start; border: 1px solid var(--border); border-radius: 10px; background: var(--base); }
+.plan-segments button { min-width: 44px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--secondary); cursor: pointer; font: 650 12px/1 var(--display); white-space: nowrap; transition: .16s ease; }
+.plan-segments button:hover { background: var(--hover); color: var(--text); }
+.plan-segments button[aria-pressed="true"] { background: var(--global); color: #061008; }
+.plan-custom { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.plan-custom input { width: 92px; height: 38px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; outline: 0; background: var(--canvas); color: var(--text); font: 650 14px/1 var(--display); }
+.plan-custom input:focus, .plan-time input:focus { border-color: var(--global); box-shadow: 0 0 0 3px rgb(168 255 96 / 10%); }
+
+.plan-days { margin: 0; padding: 0; display: grid; gap: 8px; list-style: none; }
+.plan-days > li { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--base); }
+.plan-days > li.late { border-color: rgb(255 125 137 / 42%); }
+.plan-day-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.plan-day-head strong { font: 700 14px/1.2 var(--display); }
+.plan-day-head small { color: var(--muted); font-size: 12px; }
+.plan-day-head em { color: var(--error); font: 700 11px/1.2 var(--display); font-style: normal; letter-spacing: .06em; text-transform: uppercase; }
+.plan-day-head > span { margin-left: auto; color: var(--global); font: 700 12px/1.2 var(--display); }
+.plan-days ul { margin: 6px 0 0; padding: 0; display: grid; list-style: none; }
+.plan-days ul li { min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.plan-days ul li + li { border-top: 1px solid rgb(42 66 49 / 55%); }
+.plan-days ul button { min-height: 34px; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--text); cursor: pointer; font: 600 13px/1.3 var(--body, inherit); text-align: left; overflow-wrap: anywhere; }
+.plan-days ul button:hover { color: var(--global); text-decoration: underline; text-underline-offset: 3px; }
+.plan-days ul li > span { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
+.plan-days ul li.skipped button, .plan-days ul li.skipped > span { color: var(--skipped); }
+
+.plan-fits { margin: 0; padding: 0; display: grid; gap: 6px; list-style: none; }
+.plan-fits button { width: 100%; min-height: 48px; padding: 6px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--base); color: var(--text); cursor: pointer; text-align: left; transition: border-color .16s ease; }
+.plan-fits button:hover { border-color: rgb(168 255 96 / 50%); }
+.plan-fit-copy { min-width: 0; display: grid; gap: 2px; }
+.plan-fit-copy small { color: var(--muted); font-size: 11px; }
+.plan-fit-copy strong { font: 650 13px/1.3 var(--display); overflow-wrap: anywhere; }
+.plan-fit-time { flex: 0 0 auto; color: var(--global); font: 700 12px/1 var(--display); }
+.plan-empty { margin: 0; color: var(--muted); font-size: 13px; }
+
+.plan-footer { align-items: center; justify-content: space-between; gap: 12px; }
+.plan-time { display: inline-flex; align-items: center; gap: 8px; color: var(--secondary); font: 650 12px/1 var(--display); }
+.plan-time svg { color: var(--global); }
+.plan-time input { height: 40px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; outline: 0; background: var(--canvas); color: var(--text); color-scheme: dark; font: 650 13px/1 var(--display); }
+.plan-footer .primary-action:disabled { opacity: .55; cursor: not-allowed; }
+
+@media (max-width: 580px) {
+  .plan-budget { grid-template-columns: 1fr; }
+  .plan-segments button { min-height: 44px; }
+  .plan-days ul li, .plan-days ul button { min-height: 44px; }
+  .plan-footer { flex-wrap: wrap; }
+  .plan-footer .primary-action { flex: 1 1 auto; }
+}

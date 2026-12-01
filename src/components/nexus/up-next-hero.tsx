@@ -13,7 +13,7 @@ import { PosterImage } from "@/components/nexus/poster-image";
 export const UNIVERSE_LABEL: Record<Universe, string> = { mcu: "MCU", xmen: "X-Men", street: "Street-Level" };
 
 type Chip =
-  | { kind: "next"; universe: Universe; item: ContentItem; locked: boolean }
+  | { kind: "next"; universe: Universe; item: ContentItem; locked: boolean; planned: boolean }
   | { kind: "progress"; item: ContentItem; watched: number; total: number };
 
 /**
@@ -27,6 +27,9 @@ type Chip =
  *
  * The mission finale (3.1) gets its own eyebrow, and its action reads "Mark Avengers: Doomsday
  * watched" (package 3.5 makes it open Wrapped).
+ *
+ * The chips follow the Plan's watch queue (3.3): when the next title in the queue is another
+ * universe's next title, its chip comes first and reads "next in your plan".
  */
 export function UpNextHero({
   universe,
@@ -38,6 +41,7 @@ export function UpNextHero({
   finaleWatched,
   nextByUniverse,
   inProgressSeries,
+  queueHead,
   watchUrl,
   saving,
   clock,
@@ -57,6 +61,8 @@ export function UpNextHero({
   finaleWatched: boolean;
   nextByUniverse: Partial<Record<Universe, ContentItem>>;
   inProgressSeries: ContentItem[];
+  /** The first title of the mission's watch queue (3.3), when there is one. */
+  queueHead?: ContentItem;
   watchUrl: string | undefined;
   /** The next title has a change waiting to be saved. */
   saving: boolean;
@@ -82,8 +88,10 @@ export function UpNextHero({
       .filter((other) => other !== universe && nextByUniverse[other] && nextByUniverse[other]!.id !== next?.id)
       .map((other) => {
         const item = nextByUniverse[other]!;
-        return { kind: "next" as const, universe: other, item, locked: visibleLock(item, viewing, now) !== null };
-      }),
+        return { kind: "next" as const, universe: other, item, locked: visibleLock(item, viewing, now) !== null, planned: item.id === queueHead?.id };
+      })
+      // The plan's next title first.
+      .sort((a, b) => Number(b.planned) - Number(a.planned)),
     ...inProgressSeries
       // Not the billboard title itself, nor a title already chipped as another universe's next.
       .filter((item) => item.id !== next?.id && !Object.values(nextByUniverse).some((other) => other?.id === item.id))
@@ -159,7 +167,7 @@ export function UpNextHero({
                       {chip.kind === "next" && chip.locked && <span className="up-next-chip-lock" aria-hidden="true"><LockKeyhole size={11} /></span>}
                     </span>
                     <span className="up-next-chip-copy">
-                      <small>{chip.kind === "next" ? `${UNIVERSE_LABEL[chip.universe]} · next` : `${chip.watched}/${chip.total} episodes`}</small>
+                      <small>{chip.kind === "next" ? `${UNIVERSE_LABEL[chip.universe]} · next${chip.planned ? " in your plan" : ""}` : `${chip.watched}/${chip.total} episodes`}</small>
                       <strong>{chip.item.title}</strong>
                     </span>
                     <ChevronRight size={14} aria-hidden="true" />

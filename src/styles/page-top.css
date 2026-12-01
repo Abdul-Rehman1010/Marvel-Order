@@ -60,9 +60,7 @@
 .strip-time > svg { flex: 0 0 auto; color: var(--muted); }
 .strip-time .strip-copy strong { margin-top: 4px; font: 750 22px/1 var(--display); }
 .pace-chip { min-height: 34px; padding: 0 11px; display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; border: 1px solid rgb(168 255 96 / 40%); border-radius: 99px; background: rgb(168 255 96 / 8%); color: var(--global); cursor: pointer; font: 700 12px/1 var(--display); white-space: nowrap; transition: .18s ease; }
-.pace-chip:hover, .pace-chip[aria-expanded="true"] { border-color: var(--global); background: rgb(168 255 96 / 14%); }
-.pace-popover { width: 300px; position: absolute; top: calc(100% + 8px); right: 0; z-index: 8; padding: 4px 14px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--raised); box-shadow: 0 18px 44px rgb(0 0 0 / 48%); animation: fade-in .14s ease both; }
-.pace-popover .pace-planner { margin-top: 0; border-top: 0; }
+.pace-chip:hover { border-color: var(--global); background: rgb(168 255 96 / 14%); }
 
 .strip-tab { flex-direction: column; align-items: stretch; justify-content: center; gap: 7px; }
 .strip-tab-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
@@ -133,7 +131,6 @@
   .strip-time > svg { display: none; }
   .strip-time .strip-copy strong { font-size: 19px; }
   .pace-chip { min-height: 36px; }
-  .pace-popover { width: auto; left: 0; right: 0; position: fixed; top: auto; bottom: 12px; margin: 0 12px; }
   .strip-tab { grid-column: 1 / -1; gap: 6px; }
   .strip-tab-note { display: none; }
   .strip-details-toggle { min-height: 44px; }

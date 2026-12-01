@@ -17,6 +17,14 @@ export function formatDuration(seconds: number | null | undefined): string {
   return hours > 0 ? `${hours}h ${String(minutes).padStart(2, "0")}m` : `${minutes}m`;
 }
 
+/** A number of minutes a day: `"2h 06m"`, `"45m"` (minutes rounded). */
+export function formatMinutes(minutes: number): string {
+  const total = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(total / 60);
+  const rest = total % 60;
+  return hours > 0 ? `${hours}h ${String(rest).padStart(2, "0")}m` : `${rest}m`;
+}
+
 /** The runtime of one title or episode. The catalogue stores an unknown runtime as 0, shown as "TBD". */
 export function formatRuntimeOf(seconds: number | null | undefined): string {
   return seconds ? formatDuration(seconds) : "TBD";

@@ -1,13 +1,12 @@
 "use client";
 
 import { Check, ChevronDown, Clock3, Film, Gauge, Layers3, SkipForward, Star, Tv } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 
-import { formatMinutes, PacePlanner } from "@/components/nexus/pace-planner";
 import { ProgressReactor } from "@/components/nexus/progress-reactor";
 import { UNIVERSE_LABEL } from "@/components/nexus/up-next-hero";
 import type { Universe } from "@/lib/content";
-import { formatDuration } from "@/lib/engine/format";
+import { formatDuration, formatMinutes } from "@/lib/engine/format";
 import type { Stats } from "@/lib/engine/stats";
 
 /**
@@ -41,8 +40,7 @@ export function CheckpointCounts({ watched, remaining, skipped }: { watched: num
  * tab's counters and time left. It replaces the two status rows. On phones it becomes two tiles
  * with the tab bar and the disclosure under them.
  *
- * The pace chip opens the existing pace planner in a small panel; package 3.3 replaces it with
- * the Plan view.
+ * The pace chip ("≈ 2h 06m/day") is the pace summary; it opens the Plan (3.3, `view=plan`).
  */
 export function StatusStrip({
   doomsdayStats,
@@ -51,7 +49,7 @@ export function StatusStrip({
   trackStats,
   universe,
   essentialRemainingSeconds = null,
-  onOpenTriage,
+  onOpenPlan,
 }: {
   doomsdayStats: Stats;
   doomsdayComplete: boolean;
@@ -60,35 +58,12 @@ export function StatusStrip({
   universe: Universe;
   /** On the Essential path (3.2): the essential titles' time still to watch; `null` when not on it. */
   essentialRemainingSeconds?: number | null;
-  /** Opens the Essential-path dialog (from the pace panel). */
-  onOpenTriage?: () => void;
+  /** Opens the Plan (3.3). */
+  onOpenPlan: () => void;
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [paceOpen, setPaceOpen] = useState(false);
   const detailsId = useId();
-  const paceId = useId();
-  const paceRef = useRef<HTMLDivElement>(null);
   const label = UNIVERSE_LABEL[universe];
-
-  // The pace panel closes on Escape and on a press outside it.
-  useEffect(() => {
-    if (!paceOpen) return undefined;
-    function onPointerDown(event: PointerEvent) {
-      if (!paceRef.current?.contains(event.target as Node)) setPaceOpen(false);
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      setPaceOpen(false);
-      paceRef.current?.querySelector<HTMLButtonElement>(".pace-chip")?.focus();
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [paceOpen]);
 
   // No pace once readiness is complete or the countdown has reached zero (3.1): the chip and its panel go.
   const perDay = !doomsdayComplete && daysUntilDoomsday > 0 ? doomsdayStats.remainingRuntime / 60 / daysUntilDoomsday : null;
@@ -103,7 +78,7 @@ export function StatusStrip({
         </div>
       </div>
 
-      <div className="strip-tile strip-time" ref={paceRef}>
+      <div className="strip-tile strip-time">
         <Clock3 size={18} aria-hidden="true" />
         <div className="strip-copy">
           <small>REQUIRED TIME LEFT</small>
@@ -111,23 +86,9 @@ export function StatusStrip({
           {essentialRemainingSeconds !== null && <em className="strip-essential">Essential path · {formatDuration(essentialRemainingSeconds)}</em>}
         </div>
         {perDay !== null && (
-          <button type="button" className="pace-chip" aria-expanded={paceOpen} aria-controls={paceId} onClick={() => setPaceOpen((open) => !open)}>
-            <Gauge size={14} aria-hidden="true" /> ≈ {formatMinutes(perDay)}/day
+          <button type="button" className="pace-chip" aria-haspopup="dialog" onClick={onOpenPlan}>
+            <Gauge size={14} aria-hidden="true" /> ≈ {formatMinutes(perDay)}/day<span className="sr-only"> needed: open the plan</span>
           </button>
-        )}
-        {paceOpen && perDay !== null && (
-          <div id={paceId} className="pace-popover" role="group" aria-label="Viewing pace">
-            <PacePlanner
-              remainingSeconds={doomsdayStats.remainingRuntime}
-              daysLeft={daysUntilDoomsday}
-              complete={doomsdayComplete}
-              onEssentialPath={essentialRemainingSeconds !== null}
-              onOpenTriage={onOpenTriage ? () => {
-                setPaceOpen(false);
-                onOpenTriage();
-              } : undefined}
-            />
-          </div>
         )}
       </div>
 

@@ -19,11 +19,9 @@
 .doom-clock-arrived { margin: 4px 0 0; color: var(--text); font: 400 clamp(26px, 3vw, 38px)/1 var(--display-cine); letter-spacing: .06em; text-align: center; }
 .doom-clock.compact .doom-clock-arrived { font-size: 30px; }
 
-/* Package 3.2: the Essential badge, the Essential path in the strip and the pace panel, and the triage dialog. */
+/* Package 3.2: the Essential badge, the Essential path in the strip, and the triage dialog. */
 .type-badge.required.essential { border-color: color-mix(in srgb, var(--accent-static) 70%, transparent); background: color-mix(in srgb, var(--accent-static) 20%, transparent); }
 .strip-essential { margin-top: 5px; display: block; color: var(--secondary); font: 650 12px/1.2 var(--display); font-style: normal; }
-.pace-triage { min-height: 32px; margin-top: 10px; padding: 0 12px; border: 1px solid rgb(240 199 94 / 52%); border-radius: 99px; background: rgb(240 199 94 / 12%); color: var(--gold); cursor: pointer; font: 700 12px/1 var(--display); }
-.pace-triage:hover { background: rgb(240 199 94 / 20%); }
 
 .confirmation-dialog.triage-dialog { width: min(560px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; border-color: rgb(168 255 96 / 34%); }
 .triage-budget { margin-top: 16px; display: grid; gap: 8px; }
@@ -49,14 +47,6 @@
   .triage-dialog .confirmation-actions > * { flex: 1 1 100%; }
 }
 
-/* The page sections are stacking contexts at the same level (dashboard.css), so the archive below
-   painted over the pace panel where it hangs past the strip (and over all of it on phones, where it
-   is pinned to the bottom). Lift the strip's section while the panel is open, and only then, so it
-   never covers the sticky archive toolbar while scrolling. */
-.dashboard-content.page-top:has(.pace-popover) { z-index: 16; }
-/* On phones the panel is pinned to the bottom, where the "Next:" pill sits: hide the pill meanwhile,
-   as it is for the filter sheet (2.7). */
-.app-shell:has(.pace-popover) .jump-pill { display: none; }
 .triage-dialog .confirmation-icon { border-color: rgb(168 255 96 / 36%); background: rgb(168 255 96 / 9%); color: var(--global); }
 
 /* The Mission filter gained "Essential" (3.2). Between 1241 and 1440 px the toolbar no longer fit one

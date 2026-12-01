@@ -127,7 +127,7 @@ describe("the triage action", () => {
 describe("the dialog", () => {
   function renderDialog(state: ViewingState) {
     const handlers = { onClose: vi.fn(), onSwitch: vi.fn(), onBackToFull: vi.fn(() => ({ unskipped: [item("ant-man")], blocked: [{ item: item("thor"), blockers: [item("avengers")] }] })) };
-    render(<TriageDialog mission={DOOMSDAY} state={state} daysLeft={17} budgetMinutes={120} {...handlers} />);
+    render(<TriageDialog mission={DOOMSDAY} state={state} daysLeft={17} availableMinutes={17 * 120} {...handlers} />);
     return handlers;
   }
 

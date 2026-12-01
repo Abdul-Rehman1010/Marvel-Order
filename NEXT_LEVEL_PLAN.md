@@ -106,7 +106,8 @@ src/styles/          tokens.css base.css topbar.css carousel.css hero.css dashbo
                      toasts.css palette.css footer.css loading.css auth.css responsive.css lore.css   (split of globals.css, 2.4; imported in this order)
                      page-top.css   (2.6: billboard, status strip, account menu)
                      archive-views.css   (2.7: toolbar, filter sheet, phase headings, cards, compact rows, posters)
-                     missions.css   (3.1: poster placeholder, finale badge, the clock after the countdown; imported last)
+                     missions.css   (3.1: poster placeholder, finale badge, the clock after the countdown)
+                     plan.css   (3.3: the Plan; imported last)
 tests/unit  tests/api  tests/e2e
 scripts/             catalogue-check.mjs  sync-tmdb.mjs  (existing: reset-users.mjs, extract-poster-tints.mjs)
 ```
@@ -478,7 +479,7 @@ Titles in `code` are catalogue ids. "Full account" means every released unit wat
 - Watch-queue order (`watchQueue(mission, index)`, also used by "Up next" chips): MCU titles keep their release order. An X-Men title is placed as late as it is needed, not at its 2000s release date: give every title an *anchor date* — an MCU title's anchor is its own release date; an X-Men title's anchor is the earliest anchor among titles outside its universe that directly require it, otherwise the release date of the last required X-Men title in the readiness set. Sort by anchor, then prerequisites before dependents, then own release date; finish with a pass that guarantees every prerequisite precedes its dependents. Result today: `xmen-2000` lands immediately before `multiverse-of-madness`, and the rest of the X-Men chain forms one block ending in `deadpool-wolverine` at that film's 2024 slot. Unit-test exactly that.
 - Actual pace: average minutes per day over the last 14 days from non-backfilled rows; projected finish date from it.
 - `plan-panel.tsx` (`view=plan`): budget controls (weeknight / weekend, presets 1h, 2h, 3h, custom); "Tonight", "Tomorrow", then dated days; finish date against the deadline; "at your recent pace you finish on …"; "What fits in N minutes" (the next available unit per universe and per in-progress series that fits); "Add to calendar" downloading an `.ics` built client-side (one event per day, default 20:00 local, title lists the units). The existing `PacePlanner` chip stays as the summary and opens this panel.
-- [ ] Acceptance: unit tests (budget boundaries, long films, weekend budget, finish date, empty queue); e2e downloads a valid `.ics`.
+- [x] Acceptance: unit tests (budget boundaries, long films, weekend budget, finish date, empty queue); e2e downloads a valid `.ics`. *(Done 2026-12-02: `tests/unit/schedule.test.ts` covers each case and the exact watch-queue order above; `tests/e2e/plan.spec.ts` downloads the file and checks it at all three sizes. Skipped titles are scheduled last (gap D35). See the 3.3 record.)*
 
 #### 3.4 Stats and achievements
 - `stats-panel.tsx` (`view=stats`): hours watched; titles and episodes; current and longest streak (local days with at least one non-backfilled row); a burn-down chart of required hours remaining (actual stepped line, ideal line to the release date, projection from recent pace) drawn as inline SVG with no chart library (load the `dataviz` skill first if the session has it); per-phase and per-universe bars; a 12-week activity grid.
@@ -1447,7 +1448,7 @@ Each package appends here when it is done: what changed, anything that differs f
 - A throw-away spec scrolled the whole lore guide in 13 steps at all three sizes: no text under 11 px (deleted afterwards). Looked at: the dashboard at 1440 and 390, the phone drawer, the first lore screen at 390, and contact sheets of the lore guide at 390 and 1440. The only clipping was the "MARVEL" chip, fixed.
 - `marvel-vault.db` was not used by any run of this package. `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched. No commit or push.
 
-### M3 — The deadline (in progress: 3.1 and 3.2 on 2026-12-01)
+### M3 — The deadline (in progress: 3.1 and 3.2 on 2026-12-01; 3.3 on 2026-12-02)
 
 **3.1 Mission model and the finale checkpoint** (Opus, 2026-12-01).
 
@@ -1630,4 +1631,63 @@ Each package appends here when it is done: what changed, anything that differs f
 - lint: 0 errors (same one warning); typecheck: clean; `npm test`: 411 passed in 21 files; `npm run build`: OK.
 - Browser suite against a production build: 129 passed, 6 skipped, in 8.4 minutes. It showed the toolbar wrapping at 1366 px (first card 711 px); after the narrower buttons, the screenshot, archive and phone-fit specs passed again (18 of 18) with the numbers back: 1440 664 / 6,278 px, 1366 663 / 6,277 px, 390 922 / 12,274 px; text under 11 px 0; no overflow.
 - Looked at: the dialog at 1440 and 390, and the archive toolbar at 1366 before and after the fix.
+- `marvel-vault.db` was not used by any run of this package. `src/lib/watch-links.ts` and `public/watch-links.csv` untouched. No commit or push.
+
+**3.3 Schedule planner** (Opus, 2026-12-02).
+
+*What exists now.*
+- **`src/lib/engine/schedule.ts`** (pure):
+  - `watchQueueOrder(mission)`: the readiness set in watch-queue order, by the plan's anchor rule. MCU titles keep release order. X-Men (2000) sits just before Multiverse of Madness, and the other ten X-Men titles form one block ending in Deadpool & Wolverine, between The Marvels and Agatha All Along. A last pass puts every prerequisite first.
+  - `watchQueue` / `queueUnits`: what is still to watch, episode by episode. Skipped titles still count (gap D32), so they are scheduled too, but last (gap D35).
+  - `buildSchedule(units, budget, start, deadline)`:
+    - fills each day while it stays within 115% of that day's budget;
+    - gives a unit longer than the budget a day to itself;
+    - plans nothing on a day with a budget of 0, and stops after 730 days.
+    - It returns `days`, `finishDate`, `fitsBeforeDeadline`, `spareDays` and `unplanned`. The weekend is Saturday and Sunday.
+  - Other helpers:
+    - `finishWithoutSkipped`;
+    - `projectedFinish`, which uses the existing `recentPace` (14 days, backfilled rows left out);
+    - `budgetMinutesUntil`;
+    - `whatFits`;
+    - `scheduleCalendar`: an RFC 5545 file with one event per day at 20:00 floating time (or the time chosen), CRLF lines folded at 75 octets, and the day's units as the title.
+- **Budget**: `usePlanBudget` in `lib/client/prefs.ts` stores `{ weekdayMinutes, weekendMinutes }` under `doomflix.plan.budget.v1`. It starts from the old pace panel's nightly figure if there is one, else 2 hours a day.
+- **`components/nexus/plan-panel.tsx`** (`view=plan`, in the URL like the other views). It opens from the top bar ("Plan", on phones an icon beside Lore) and from the strip's pace chip. It shows:
+  - the finish date against 18 December ("with N days to spare" or "N days too late");
+  - the minutes a day needed;
+  - the finish at the recent pace, or why there is none;
+  - the finish without the skipped titles, when any are planned;
+  - "Compare the Essential path" or "Essential path settings" whenever that dialog has something to do (gap C36 is solved). The Plan is hidden while that dialog is open and comes back when it closes;
+  - weeknight and weekend budgets (1h, 2h, 3h, Custom minutes);
+  - the days: "Tonight", "Tomorrow", then dated days, with each day's titles grouped ("WandaVision E04–E06"); days on or after release are marked;
+  - "What fits in N minutes" (30 to 120), per universe and per series in progress, required titles first;
+  - "Add to calendar", which downloads `doomsday-watch-plan.ics`, with a start time.
+- **Pace chip**: "≈ Xh/day" is kept in the strip as the summary and now opens the Plan. The small pace panel (`pace-planner.tsx`) and its stacking fixes from 3.2 are removed (gap D35). The Essential-path dialog's starting hours come from the Plan's budget, weekends included.
+- **Billboard chips** (gap D34): when the queue's next title is another universe's next title, its chip comes first and reads "next in your plan".
+- **Hydration**: until hydration the Plan uses the UTC date and the default budget, like the countdown (2.4 step C); the viewer's own day and stored budget take over right after.
+
+*Tests.*
+- `tests/unit/schedule.test.ts` (16):
+  - the exact queue order, with every prerequisite first, and what is left (episodes, skipped titles last, units adding up to readiness's time left);
+  - budget boundaries: 138 minutes fits a 2-hour day and 139 does not;
+  - long films, before and after a short unit;
+  - the weekend budget, and weekends only;
+  - the finish date and spare days, including the deadline day itself;
+  - the empty queue, and a budget of 0;
+  - the finish without skipped titles, and the budget until the deadline;
+  - the pace projection;
+  - "what fits" (only open units that fit, required and not skipped first);
+  - the calendar file: structure, CRLF, line length, times, id, escaping, grouped episodes, start time;
+  - the stored budget's parsing.
+- `tests/unit/plan-panel.test.tsx` (6): "Tonight" first and the finish line; the budget stored and moving the finish; Custom minutes; "what fits" and the Essential-path button; nothing to plan; the download. The billboard's "next in your plan" chip.
+- `tests/e2e/plan.spec.ts` (3 sizes, browser clock pinned to 1 December): opens the Plan from the top bar (`?view=plan`); checks "Tonight" and the day count against `buildSchedule`; checks 3h on weeknights shortens the plan and survives a reload; downloads the file and checks it (one event a day, `DTSTART:20261201T200000`, lines of at most 75 octets); checks Back closes the Plan.
+- Updated:
+  - `page-top.spec.ts`: the pace chip opens the Plan;
+  - `triage.spec.ts`: the dialog opens from the Plan and returns to it;
+  - `screens.spec.ts`: shot 19 shows only Details; new shot 23 shows the Plan;
+  - `triage.test.tsx` and `missions.test.tsx`: the new props.
+
+**Verification after 3.3, 2026-12-02** (scratch databases only):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 433 passed in 23 files; `npm run build`: OK.
+- Browser suite against a production build: 132 passed, 6 skipped, in 7.4 minutes. Layout numbers unchanged: 1440 664 / 6,278 px, 1366 663 / 6,277 px, 390 922 / 12,274 px; text under 11 px 0 (shot 23, the Plan, included); no overflow.
+- Looked at: the Plan at 1440, 1366 and 390, and the phone top bar with the Plan icon beside Lore.
 - `marvel-vault.db` was not used by any run of this package. `src/lib/watch-links.ts` and `public/watch-links.csv` untouched. No commit or push.

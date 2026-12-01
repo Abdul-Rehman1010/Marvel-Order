@@ -197,7 +197,7 @@ describe("the clock", () => {
   it("the pace chip goes once the countdown reaches zero", () => {
     const stats = missionStats(DOOMSDAY, indexOf(EMPTY_STATE));
     const strip = (days: number) =>
-      render(<StatusStrip doomsdayStats={stats} doomsdayComplete={false} daysUntilDoomsday={days} trackStats={stats} universe="mcu" />);
+      render(<StatusStrip doomsdayStats={stats} doomsdayComplete={false} daysUntilDoomsday={days} trackStats={stats} universe="mcu" onOpenPlan={() => {}} />);
     strip(17);
     expect(screen.getByRole("button", { name: /\/day/ })).toBeTruthy();
     cleanup();

@@ -288,14 +288,11 @@ test("baseline screenshots and layout numbers", async ({ page }, testInfo) => {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toBeHidden();
 
-  // 19. The status strip with its pace panel and its Details open (package 2.6).
+  // 19. The status strip with its Details open (package 2.6; its pace chip opens the Plan, shot 23).
   const strip = page.getByRole("region", { name: "Progress" });
   await strip.getByRole("button", { name: "Details" }).click();
-  await strip.locator(".pace-chip").click();
-  await expect(page.getByRole("group", { name: "Viewing pace" })).toBeVisible();
   await strip.scrollIntoViewIfNeeded();
   await shots.take(page, "19-status-details");
-  await page.keyboard.press("Escape");
 
   // 20-21. The other two view modes (package 2.7), from the toolbar's view switch.
   const views = page.getByRole("group", { name: "View mode" });
@@ -324,6 +321,15 @@ test("baseline screenshots and layout numbers", async ({ page }, testInfo) => {
   }
   await shots.take(page, "22-filters");
   if (await page.getByRole("dialog", { name: "Filters" }).isVisible()) await page.keyboard.press("Escape");
+
+  // 23. The Plan (package 3.3), from the pace chip.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await strip.locator(".pace-chip").click();
+  const plan = page.getByRole("dialog", { name: "Your plan for Doomsday" });
+  await expect(plan.getByRole("list", { name: "Schedule" })).toBeVisible();
+  await shots.take(page, "23-plan");
+  await page.keyboard.press("Escape");
+  await expect(plan).toBeHidden();
 
   expect(cspViolations, "Content Security Policy violations").toEqual([]);
 });

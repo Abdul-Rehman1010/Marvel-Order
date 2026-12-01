@@ -37,16 +37,6 @@
 /* Only present when something is skipped: a full-width row under watched / remaining (package 2.2). */
 .checkpoint-counts > .skipped-count { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--border); }
 .checkpoint-counts .skipped-count dt, .checkpoint-counts .skipped-count dd { color: var(--skipped); }
-.pace-planner { margin-top: 12px; padding-top: 11px; border-top: 1px dashed var(--border); }
-.pace-planner-head { display: flex; align-items: center; gap: 7px; color: var(--secondary); font-size: 11.5px; }
-.pace-budget-row { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 6px; }
-.pace-budget-row button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 99px; background: var(--base); color: var(--muted); cursor: pointer; font: 700 11px/1 var(--display); transition: .18s ease; }
-.pace-budget-row button:hover { color: var(--text); }
-.pace-budget-row button.active { border-color: var(--global); background: rgb(168 255 96 / 12%); color: var(--global); }
-.pace-projection { margin: 8px 0 0; font-size: 11.5px; font-weight: 650; }
-.pace-projection.on-track { color: var(--complete); }
-.pace-projection.behind { color: var(--error); }
-.pace-planner.complete { display: flex; align-items: center; gap: 7px; color: var(--complete); font-size: 11.5px; }
 
 .counter-grid { padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); border-radius: 15px; overflow: hidden; }
 .counter-cell { min-width: 0; padding: 15px; display: flex; align-items: center; gap: 10px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }

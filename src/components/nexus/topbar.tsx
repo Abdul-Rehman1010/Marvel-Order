@@ -1,17 +1,18 @@
-import { CircleUserRound, CloudOff, Download, ListChecks, LogOut, Orbit, Search } from "lucide-react";
+import { CalendarDays, CircleUserRound, CloudOff, Download, ListChecks, LogOut, Orbit, Search } from "lucide-react";
 
 import { CardMenu, type CardMenuItem } from "@/components/nexus/card-menu";
 import { useInstallApp } from "@/components/nexus/install-app";
 
 /**
- * The top bar (package 2.6): brand · Lore · search · the account menu (Account, Catch up, Install
- * app, Log out). Stats and Plan join it when their views exist (packages 3.4 and 3.3).
+ * The top bar (package 2.6): brand · Lore · Plan (3.3) · search · the account menu (Account, Catch
+ * up, Install app, Log out). Stats joins it with its view (package 3.4).
  */
 export function Topbar({
   username,
   hasRecoveryCode,
   offline,
   onOpenLore,
+  onOpenPlan,
   onOpenAccount,
   onOpenCatchUp,
   onOpenSearch,
@@ -22,6 +23,7 @@ export function Topbar({
   hasRecoveryCode: boolean;
   offline: boolean;
   onOpenLore: () => void;
+  onOpenPlan: () => void;
   onOpenAccount: () => void;
   onOpenCatchUp: () => void;
   onOpenSearch: () => void;
@@ -45,9 +47,11 @@ export function Topbar({
       <span className="sr-only" role="status">{offline ? "Offline. Your changes are kept and will sync when the connection is back." : ""}</span>
       <nav aria-label="Views">
         <button onClick={() => onOpenLore()}><Orbit size={15} /> Lore brief</button>
+        <button onClick={() => onOpenPlan()}><CalendarDays size={15} /> Plan</button>
       </nav>
       <div className="operator-block">
         <button className="icon-button" onClick={() => onOpenSearch()} aria-label="Search the archive (Ctrl K)"><Search size={17} /></button>
+        <button className="mobile-lore-action mobile-plan-action" onClick={() => onOpenPlan()} aria-label="Open the plan"><CalendarDays size={17} /><span>Plan</span></button>
         <button className="mobile-lore-action" onClick={() => onOpenLore()} aria-label="Open lore brief"><Orbit size={17} /><span>Lore</span></button>
         <CardMenu
           label={`Account menu: ${username}`}

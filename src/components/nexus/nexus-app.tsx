@@ -26,7 +26,7 @@ import {
 } from "@/lib/client/feedback";
 import { createRemoteGateway, type LoadResult } from "@/lib/client/gateway";
 import { isTitlePending } from "@/lib/client/outbox";
-import { phaseKey, useCollapsedPhases, useViewMode } from "@/lib/client/prefs";
+import { phaseKey, useCollapsedPhases, usePlanBudget, useViewMode } from "@/lib/client/prefs";
 import { useProgress, type DispatchResult, type SyncEvent } from "@/lib/client/use-progress";
 import { useUrlState } from "@/lib/client/use-url-state";
 import type { Action } from "@/lib/engine/reducer";
@@ -45,7 +45,8 @@ import {
 import { getStats } from "@/lib/engine/stats";
 import type { FirstScreen } from "@/lib/first-screen";
 import { ACTIVE_MISSION, countsTowardReadiness, isMissionFinale, missionFinale, missionLocalMoment, missionMoment, missionStats } from "@/lib/missions";
-import { backToFullPath, essentialSet, switchToEssentialAction, triageSkips } from "@/lib/triage";
+import { backToFullPath, essentialSet, switchToEssentialAction, titlesToSkip, triageSkips } from "@/lib/triage";
+import { budgetMinutesUntil, localDate, utcDate, watchQueue } from "@/lib/engine/schedule";
 import { isEssential } from "@/lib/catalogue/tiers";
 import { normalizeWatchTitle } from "@/lib/watch-links";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -57,7 +58,7 @@ import { LoreExperience } from "@/components/nexus/lore-experience";
 import { AccountPanel } from "@/components/nexus/account-panel";
 import { SkipConfirmation } from "@/components/nexus/skip-confirmation";
 import { CatchUpWizard, type CatchUpFailure } from "@/components/nexus/catch-up-wizard";
-import { useNightlyMinutes } from "@/components/nexus/pace-planner";
+import { PlanPanel } from "@/components/nexus/plan-panel";
 import { TriageDialog } from "@/components/nexus/triage-dialog";
 import { ArchiveList, isPhaseCollapsed, satisfiedPhases } from "@/components/nexus/archive-list";
 import { ArchiveToolbar, type FormatFilter, type ProgressFilter, type RequirementFilter } from "@/components/nexus/archive-toolbar";
@@ -171,6 +172,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   const selected = url.title;
   const accountOpen = url.view === "account";
   const catchUpOpen = url.view === "catchup";
+  const planOpen = url.view === "plan";
   // The lore guide stays mounted after `view=lore` leaves the URL, until its exit animation ends.
   const loreRequested = url.view === "lore";
   const [loreOpen, setLoreMounted] = useState(loreRequested);
@@ -197,13 +199,14 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   const [paletteOpen, setPaletteOpen] = useState(false);
   // The phone filter sheet (2.7); kept here so the keyboard shortcuts know a dialog is open.
   const [filtersOpen, setFiltersOpen] = useState(false);
-  // The Essential-path dialog (3.2), opened from the pace panel. Ordinary state, like the
-  // confirmations (gap C26).
+  // The Essential-path dialog (3.2), opened from the Plan (3.3). Ordinary state, like the
+  // confirmations (gap C26); the Plan stays in the URL under it and comes back when it closes.
   const [triageOpen, setTriageOpen] = useState(false);
   // Per-device view preferences (2.7, src/lib/client/prefs.ts): the defaults until hydration.
   const [viewMode, setViewMode] = useViewMode();
   const [collapsedPhases, setPhaseCollapsed] = useCollapsedPhases();
-  const nightlyMinutes = useNightlyMinutes();
+  // The Plan's viewing budget (3.3, per device): 2 hours a day until hydration.
+  const [planBudget] = usePlanBudget();
   const [nextCardVisible, setNextCardVisible] = useState(true);
   const searchInputRef = useRef<HTMLInputElement>(null);
   useGlassSpotlight();
@@ -318,6 +321,9 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
     xmen: XMEN_CONTENT.find((candidate) => candidate.required && isOutstanding(candidate, viewing)),
     street: STREET_CONTENT.find((candidate) => candidate.required && isOutstanding(candidate, viewing)),
   }), [viewing]);
+  // The Plan's next title (3.3): the billboard chips put it first. Skipped titles wait at the end
+  // of the queue, so one is never "next in your plan".
+  const queueHead = useMemo(() => watchQueue(MISSION, viewing).find((candidate) => !isSkipped(candidate, viewing)), [viewing]);
   // Started and still to do: a skipped series leaves the list even if it is partly watched.
   const inProgressSeries = useMemo(() => CONTENT.filter((candidate) => (
     candidate.kind === "series" && isOutstanding(candidate, viewing) && watchedUnitCount(candidate, viewing) > 0
@@ -584,7 +590,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
     }
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
-      const anotherDialogOpen = Boolean(selected || loreOpen || pendingUnwatch || pendingSkip || accountOpen || catchUpOpen || filtersOpen || triageOpen);
+      const anotherDialogOpen = Boolean(selected || loreOpen || pendingUnwatch || pendingSkip || accountOpen || catchUpOpen || planOpen || filtersOpen || triageOpen);
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (anotherDialogOpen) return;
@@ -615,13 +621,17 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [paletteOpen, selected, loreOpen, pendingUnwatch, pendingSkip, accountOpen, catchUpOpen, filtersOpen, triageOpen, nextRequired, selectUniverse, openTitle, openInUrl]);
+  }, [paletteOpen, selected, loreOpen, pendingUnwatch, pendingSkip, accountOpen, catchUpOpen, planOpen, filtersOpen, triageOpen, nextRequired, selectUniverse, openTitle, openInUrl]);
 
   if (loading) return <LoadingScreen />;
   if (loadError) return <main className="loading-screen error-screen"><Zap size={34} /><p className="eyebrow">ARCHIVE LINK INTERRUPTED</p><h1>{loadError}</h1><button className="primary-action" onClick={loadProgress}>Retry connection <ArrowRight size={17} /></button></main>;
   if (!user) return <AuthScreen key={signedOutNotice} onAuthenticated={handleAuthenticated} request={request} initialNotice={signedOutNotice} />;
 
   const daysUntilDoomsday = Math.max(0, Math.ceil(((hydrated ? missionLocalMoment(MISSION) : missionMoment(MISSION)) - now) / 86400000));
+  // The viewer's calendar day for the Plan (3.3); the UTC day until hydration, like the countdown.
+  const today = hydrated ? localDate(now) : utcDate(now);
+  // The Essential-path dialog has something to offer: titles it would skip, or skips it made.
+  const canTriage = !doomsdayComplete && (onEssentialPath || titlesToSkip(MISSION, viewing).length > 0);
   const offline = progress.status === "offline";
   // "idle" once every change is saved; the browser tests wait for it before reloading.
   const syncState = offline ? "offline" : progress.outbox.length ? "saving" : "idle";
@@ -636,6 +646,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
         hasRecoveryCode={hasRecoveryCode}
         offline={offline}
         onOpenLore={() => openInUrl({ view: "lore" })}
+        onOpenPlan={() => openInUrl({ view: "plan" })}
         onOpenAccount={() => openInUrl({ view: "account" })}
         onOpenCatchUp={() => openCatchUp()}
         onOpenSearch={() => setPaletteOpen(true)}
@@ -653,6 +664,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
         finaleWatched={isWatchedComplete(FINALE, viewing)}
         nextByUniverse={nextByUniverse}
         inProgressSeries={inProgressSeries}
+        queueHead={queueHead}
         watchUrl={billboardItem ? watchCatalogue.links.get(normalizeWatchTitle(billboardItem.title)) : undefined}
         saving={billboardItem ? isTitlePending(progress.pending, billboardItem) : false}
         clock={<DoomsdayCountdown />}
@@ -669,7 +681,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
           trackStats={trackStats}
           universe={universe}
           essentialRemainingSeconds={essentialRemainingSeconds}
-          onOpenTriage={() => setTriageOpen(true)}
+          onOpenPlan={() => openInUrl({ view: "plan" })}
         />
         <UniverseSwitch universe={universe} onSelect={selectUniverse} />
       </section>
@@ -770,12 +782,25 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
           onOpenLore={() => openInUrl({ view: "lore" })}
         />
       )}
+      {planOpen && !triageOpen && (
+        <PlanPanel
+          mission={MISSION}
+          state={viewingState}
+          index={viewing}
+          now={now}
+          today={today}
+          onClose={closeOverlay}
+          onOpenItem={openArchiveItem}
+          onOpenTriage={canTriage ? () => setTriageOpen(true) : undefined}
+          onEssentialPath={onEssentialPath}
+        />
+      )}
       {triageOpen && (
         <TriageDialog
           mission={MISSION}
           state={viewingState}
           daysLeft={daysUntilDoomsday}
-          budgetMinutes={nightlyMinutes}
+          availableMinutes={budgetMinutesUntil(planBudget, today, MISSION.releaseDate)}
           onClose={() => setTriageOpen(false)}
           onSwitch={() => {
             const action = switchToEssentialAction(MISSION, viewing);
@@ -814,7 +839,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
       )}
       {notice && <div className="toast" role="status" aria-live="polite"><Zap size={16} /> {notice}</div>}
       <ToastStack toasts={delightToasts} onDismiss={dismissDelightToast} onOpenItem={openArchiveItem} onUndo={undoCheckpoint} />
-      {nextRequired && !nextCardVisible && !selected && !loreOpen && !paletteOpen && !accountOpen && !filtersOpen && !triageOpen && (
+      {nextRequired && !nextCardVisible && !selected && !loreOpen && !paletteOpen && !accountOpen && !planOpen && !filtersOpen && !triageOpen && (
         <button
           className="jump-pill"
           onClick={() => {

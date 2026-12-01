@@ -69,17 +69,17 @@ test("the account menu holds Account, Catch up and Log out", async ({ page }, te
   await expect(page.getByRole("dialog", { name: "Catch up on what you've watched" })).toBeVisible();
 });
 
-test("the pace chip opens the pace planner, and Details shows the tab's counters", async ({ page }, testInfo) => {
+test("the pace chip opens the Plan, and Details shows the tab's counters", async ({ page }, testInfo) => {
   await useOwnClientIp(page, testInfo);
   await signUpViaApi(page.request, uniqueUsername(testInfo));
   await page.goto("/");
 
   const strip = page.getByRole("region", { name: "Progress" });
   await strip.locator(".pace-chip").click();
-  const pace = page.getByRole("group", { name: "Viewing pace" });
-  await expect(pace.getByRole("group", { name: "Nightly viewing budget" })).toBeVisible();
+  const plan = page.getByRole("dialog", { name: "Your plan for Doomsday" });
+  await expect(plan.getByRole("group", { name: "Weeknights (Mon–Fri)" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(pace).toBeHidden();
+  await expect(plan).toBeHidden();
 
   await strip.getByRole("button", { name: "Details" }).click();
   await expect(strip.locator(".strip-details")).toContainText("MOVIES");

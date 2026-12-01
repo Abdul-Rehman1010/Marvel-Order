@@ -11,6 +11,7 @@ import { signUpViaApi, uniqueUsername, useOwnClientIp, waitForSync, watchCspViol
  * shows the full path not fitting and the Essential path's numbers; switching unlocks the essential
  * titles after the skipped ones. A skip only unlocks (2026-12-01), so readiness stays where it was
  * and the strip adds the Essential path's time left. The browser's clock is pinned to 1 December.
+ * Since 3.3 the dialog opens from the Plan, which comes back when it closes.
  */
 function stateAt(percent: number) {
   const ids: string[] = [];
@@ -37,9 +38,11 @@ test("at 14% the Essential path dialog compares both paths; switching unlocks, r
   const readiness = page.locator(".strip-readiness");
   await expect(readiness).toContainText("14%");
   await page.locator(".pace-chip").click();
-  await page.getByRole("button", { name: "Compare the Essential path" }).click();
+  const plan = page.getByRole("dialog", { name: "Your plan for Doomsday" });
+  await plan.getByRole("button", { name: "Compare the Essential path" }).click();
   await expect(page.getByRole("dialog", { name: "Can you make it by December 18, 2026?" })).toBeVisible();
-  // The heading (its name) changes on the confirmation step, so the rest finds it by role alone.
+  // The heading (its name) changes on the confirmation step, so the rest finds it by role alone
+  // (the Plan is not drawn while the dialog is open).
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel(/I have about/)).toHaveValue("34");
   await expect(dialog.getByRole("region", { name: "Full path" })).toContainText("hours short");
@@ -50,7 +53,11 @@ test("at 14% the Essential path dialog compares both paths; switching unlocks, r
   await dialog.getByRole("button", { name: "Switch to the Essential path" }).click();
   await expect(dialog.getByRole("list", { name: "Titles to skip" }).getByRole("listitem")).toHaveCount(expected.wouldSkip.length);
   await dialog.getByRole("button", { name: `Skip ${expected.wouldSkip.length} titles` }).click();
-  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: /^Skip \d+ recommended titles\?$/ })).toBeHidden();
+  // Back on the Plan; close it.
+  await expect(plan).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(plan).toBeHidden();
 
   // The skipped titles' time still counts; the strip adds the Essential path's own figure.
   await expect(readiness).toContainText("14%");
@@ -62,13 +69,15 @@ test("at 14% the Essential path dialog compares both paths; switching unlocks, r
   const saved = await (await page.request.get("/api/progress")).json();
   expect(saved.state.skips.map((skip: { reason: string }) => skip.reason)).toEqual(expected.wouldSkip.map(() => "triage"));
 
-  // Back to the full path from the same panel.
+  // Back to the full path from the Plan.
   await page.locator(".pace-chip").click();
-  await page.getByRole("button", { name: "Essential path settings" }).click();
+  await plan.getByRole("button", { name: "Essential path settings" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Back to the full path" }).click();
   await expect(page.getByRole("heading", { name: "Back on the full path" })).toBeVisible();
   await expect(page.getByRole("dialog")).toContainText(`${expected.wouldSkip.length} titles un-skipped.`);
   await page.getByRole("button", { name: "Done" }).click();
+  await expect(plan).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.locator(".strip-essential")).toHaveCount(0);
   expect(cspViolations).toEqual([]);
 });
