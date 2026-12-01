@@ -32,6 +32,11 @@ function getServerMinutesSnapshot() {
   return DEFAULT_MINUTES;
 }
 
+/** The nightly budget the viewer chose in the pace planner (the default until hydration). */
+export function useNightlyMinutes() {
+  return useSyncExternalStore(subscribeNever, getStoredMinutesSnapshot, getServerMinutesSnapshot);
+}
+
 /**
  * A small planning addendum for the global Doomsday runtime card: projects a
  * finish date from a chosen nightly-viewing budget. Pure UI convenience —
@@ -41,12 +46,18 @@ export function PacePlanner({
   remainingSeconds,
   daysLeft,
   complete,
+  onEssentialPath = false,
+  onOpenTriage,
 }: {
   remainingSeconds: number;
   daysLeft: number;
   complete: boolean;
+  /** The viewer has titles skipped by the Essential path (3.2). */
+  onEssentialPath?: boolean;
+  /** Opens the Essential-path dialog; offered when behind, or when already on that path. */
+  onOpenTriage?: () => void;
 }) {
-  const storedMinutes = useSyncExternalStore(subscribeNever, getStoredMinutesSnapshot, getServerMinutesSnapshot);
+  const storedMinutes = useNightlyMinutes();
   const [overrideMinutes, setOverrideMinutes] = useState<number | null>(null);
   const nightlyMinutes = overrideMinutes ?? storedMinutes;
 
@@ -99,6 +110,11 @@ export function PacePlanner({
       <p className={`pace-projection ${onTrack ? "on-track" : "behind"}`}>
         {onTrack ? `On track · ${spareDays} day${spareDays === 1 ? "" : "s"} to spare` : `${Math.abs(spareDays)} day${Math.abs(spareDays) === 1 ? "" : "s"} short at this pace`}
       </p>
+      {onOpenTriage && (!onTrack || onEssentialPath) && (
+        <button type="button" className="pace-triage" onClick={onOpenTriage}>
+          {onEssentialPath ? "Essential path settings" : "Compare the Essential path"}
+        </button>
+      )}
     </div>
   );
 }

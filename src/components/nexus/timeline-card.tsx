@@ -26,6 +26,7 @@ import type { ContentItem } from "@/lib/content";
 import { formatRuntimeOf } from "@/lib/engine/format";
 import type { ViewingIndex } from "@/lib/engine/state";
 import { PosterImage } from "@/components/nexus/poster-image";
+import { isEssential } from "@/lib/catalogue/tiers";
 import { isMissionFinale } from "@/lib/missions";
 import { DEFAULT_TINT, POSTER_TINTS } from "@/lib/poster-tints";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -196,10 +197,16 @@ function CardCorner({ props, model }: { props: ArchiveItemProps; model: Model })
         <span className="type-badge finale" title="The mission finale: it opens once Doomsday readiness is complete">Finale</span>
       ) : (
         <span
-          className={`type-badge ${item.required ? "required" : "optional"}`}
-          title={item.required ? "Required for Doomsday readiness" : "Optional: safe to skip, and not counted toward Doomsday readiness"}
+          className={`type-badge ${item.required ? "required" : "optional"}${isEssential(item) ? " essential" : ""}`}
+          title={
+            !item.required
+              ? "Optional: safe to skip, and not counted toward Doomsday readiness"
+              : isEssential(item)
+                ? "Essential: required for Doomsday readiness, and on the Essential path"
+                : "Required for Doomsday readiness (recommended: the Essential path may skip it)"
+          }
         >
-          {item.required ? "Required" : "Optional"}
+          {!item.required ? "Optional" : isEssential(item) ? "Essential" : "Required"}
         </span>
       )}
       {item.recommendation && (

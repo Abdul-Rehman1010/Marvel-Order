@@ -5,7 +5,7 @@ import type { ViewMode } from "@/lib/client/prefs";
 import type { Universe } from "@/lib/content";
 import { useDialogBehavior } from "@/lib/use-motion";
 
-export type RequirementFilter = "all" | "doomsday" | "optional";
+export type RequirementFilter = "all" | "doomsday" | "essential" | "optional";
 export type FormatFilter = "all" | "movie" | "series" | "special";
 /** "Unwatched" is every title still to do (neither watched nor skipped); "Skipped" is the skipped ones. */
 export type ProgressFilter = "all" | "unwatched" | "skipped";
@@ -79,6 +79,12 @@ function FilterGroups({ universe, filters }: { universe: Universe; filters: Arch
             value: "doomsday",
             label: "Doomsday",
             title: universe === "street" ? "Street-Level entries do not count toward Doomsday readiness" : "Necessary for Doomsday",
+            disabled: universe === "street",
+          },
+          {
+            value: "essential",
+            label: "Essential",
+            title: universe === "street" ? "Street-Level entries are not on the Essential path" : "On the Essential path (3.2)",
             disabled: universe === "street",
           },
           { value: "optional", label: "Optional" },

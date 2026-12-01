@@ -161,13 +161,17 @@ describe("the state row of a card (2.7)", () => {
     expect(container.querySelector(".card-state")?.getAttribute("data-saving")).toBe("true");
   });
 
-  it("an optional title says so in its badge; a required one in its own", () => {
+  it("an optional title says so in its badge; a required one in its own, Essential or Required (3.2)", () => {
     render(<TimelineCard {...props("moon-knight")} />);
     expect(screen.getByText("Optional")).toBeTruthy();
     expect(screen.getByText("Dev pick")).toBeTruthy();
     cleanup();
     render(<TimelineCard {...props("iron-man")} />);
-    expect(screen.getByText("Required")).toBeTruthy();
+    expect(screen.getByText("Essential")).toBeTruthy();
+    cleanup();
+    // A recommended title is still required; only the Essential path may skip it.
+    render(<TimelineCard {...props("incredible-hulk")} />);
+    expect(screen.getByText("Required").getAttribute("title")).toContain("recommended");
   });
 });
 
@@ -401,7 +405,7 @@ describe("the archive toolbar (2.7)", () => {
     expect(screen.getByRole("heading", { name: "MCU archive" })).toBeTruthy();
     expect(screen.getByText("12 of 60 titles")).toBeTruthy();
     const mission = screen.getByRole("group", { name: "Filter by Doomsday necessity" });
-    expect(mission.textContent).toBe("MissionAllDoomsdayOptional");
+    expect(mission.textContent).toBe("MissionAllDoomsdayEssentialOptional"); // "Essential" since 3.2
     expect(within(mission).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
   });
 

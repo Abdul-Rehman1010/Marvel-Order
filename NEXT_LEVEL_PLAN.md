@@ -69,7 +69,7 @@ Status is tracked in the in-repo copy of this plan (work package 0.1) by ticking
 
 | # | Decision | Default used unless the owner says otherwise |
 | --- | --- | --- |
-| D1 | Which required titles are "Essential" (3.2) | The draft list in 3.2; the owner edits one file. |
+| D1 | Which required titles are "Essential" (3.2) | Decided 2026-12-01: the owner's final list (40 essential, 15 recommended) in `src/lib/catalogue/tiers.ts`, which replaces the draft in 3.2. |
 | D2 | TMDB as a data source (5.1) | Dev-time script only, needs `TMDB_API_KEY`; skipped if absent. Posters stay bundled in `public/`. |
 | D3 | Analytics | Off. If opted in, add `@vercel/analytics` in `layout.tsx` only. |
 | D4 | Push reminders (4.4) | Built behind env vars; nothing is sent until VAPID keys and a cron secret exist. |
@@ -471,7 +471,7 @@ Titles in `code` are catalogue ids. "Full account" means every released unit wat
 - Badge "Essential" on cards; Mission filter gains "Essential".
 - `triage-dialog.tsx`, opened from the pace chip when behind and from the Plan: compares the full required path and the Essential path (hours left, hours per day needed, whether each fits before the date) and an "I have about N hours" slider. "Switch to the Essential path" dispatches one `bulk` skip with `skipReason: "triage"` for every unwatched required non-essential title, after a confirmation listing them (skips need no particular order and work on locked titles). Titles skipped this way stay individually watchable ("Watch anyway") and follow the normal un-skip rule. "Back to the full path" un-skips every triage skip that the un-skip rule allows and lists any it could not.
 - Write `recap` text in `extras.ts` for the titles triage skips, only where the implementing agent is confident of the facts; list the rest for the owner instead of guessing.
-- [ ] Acceptance: tests for tier derivation and the triage action; e2e: at 14% with the default budget the dialog shows the full path not fitting and the Essential path's numbers; switching updates readiness and unlocks.
+- [x] Acceptance: tests for tier derivation and the triage action; e2e: at 14% with the default budget the dialog shows the full path not fitting and the Essential path's numbers; switching updates readiness and unlocks. *(Done 2026-12-01 with the owner's final list. Under the owner's skip rule (gap D32), switching unlocks but does not move readiness: the dialog and the strip show the Essential path's own hours instead (gap D33). `tests/unit/triage.test.tsx` and `tests/e2e/triage.spec.ts`; see the 3.2 record.)*
 
 #### 3.3 Schedule planner
 - `src/lib/engine/schedule.ts` (pure): input = remaining readiness-set units in **watch-queue order**, a budget `{ weekdayMinutes, weekendMinutes }`, start date, deadline. Greedy fill per day: add the next unit while the day's total stays within 115% of the budget; a unit longer than the budget takes a day by itself. Output: `{ days: [{ date, units, minutes }], finishDate, fitsBeforeDeadline, spareDays }`.
@@ -1447,7 +1447,7 @@ Each package appends here when it is done: what changed, anything that differs f
 - A throw-away spec scrolled the whole lore guide in 13 steps at all three sizes: no text under 11 px (deleted afterwards). Looked at: the dashboard at 1440 and 390, the phone drawer, the first lore screen at 390, and contact sheets of the lore guide at 390 and 1440. The only clipping was the "MARVEL" chip, fixed.
 - `marvel-vault.db` was not used by any run of this package. `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched. No commit or push.
 
-### M3 — The deadline (in progress: 3.1 on 2026-12-01)
+### M3 — The deadline (in progress: 3.1 and 3.2 on 2026-12-01)
 
 **3.1 Mission model and the finale checkpoint** (Opus, 2026-12-01).
 
@@ -1585,3 +1585,49 @@ Each package appends here when it is done: what changed, anything that differs f
 - lint: 0 errors (same one warning); typecheck: clean; `npm test`: 402 passed in 20 files; `npm run build`: OK.
 - Browser specs against a production build (skip, mission, catch-up, smoke, archive-views, page-top, screens, instant-ticks): 75 passed at the three sizes. Layout numbers unchanged: 1440 664 / 6,278 px, 1366 663 / 6,277 px, 390 922 / 12,274 px; text under 11 px 0; no overflow.
 - `marvel-vault.db` unchanged (110,592 bytes). `src/lib/watch-links.ts` and `public/watch-links.csv` untouched. No commit or push.
+
+**3.2 Tiers and Essential-path triage** (Opus, 2026-12-01, with the owner's final list).
+
+*What exists now.*
+- **`src/lib/catalogue/tiers.ts`**: `ESSENTIAL_IDS` (the owner's 40: 31 MCU, 9 X-Men), `tierOf` and `isEssential`. Every required title is `essential` or `recommended`, the rest `optional`.
+  - The 15 recommended readiness titles: The Incredible Hulk, Iron Man 2, Thor, Iron Man 3, Thor: The Dark World, Ant-Man, Guardians Vol. 2, Homecoming, Captain Marvel, Hawkeye, Ms. Marvel, Love and Thunder, Guardians Vol. 3, X-Men Origins: Wolverine and The Wolverine.
+  - The list covers the readiness set exactly; the owner was told no required title was missing.
+  - A recommended title is still `required`: it counts toward readiness and locks like any required title. Street-Level required titles are "recommended" but triage never touches them.
+- **Badges and the filter.**
+  - Cards: essential titles read **Essential**; recommended ones keep **Required**, with a tooltip saying the Essential path may skip them. On phones both stay hidden, as "Required" was (gap D22).
+  - The Mission filter gains **Essential**.
+  - Between 1,241 and 1,440 px the toolbar's buttons are 2 px narrower each side, so it still fits one row.
+- **`src/lib/triage.ts`** (pure):
+  - `essentialSet` and `compareTriage` (titles left, time left, hours a day and whether each path fits the hours given);
+  - `titlesToSkip` (recommended readiness titles not watched and not already skipped);
+  - `switchToEssentialAction`: one `bulk` with `skipReason: "triage"`;
+  - `triageSkips`;
+  - `backToFullPath`: the triage skips the un-skip rule allows, and the blocked ones with what needs them.
+- **`components/nexus/triage-dialog.tsx`**:
+  - Opened from the pace panel's new button, which shows when the budget falls short ("Compare the Essential path") or when already on the path ("Essential path settings").
+  - It has an "I have about N hours" slider (starting at the nightly budget × days left), the Full and Essential paths side by side ("N hours short" or "Fits in N hours"), and a confirmation listing every title to skip.
+  - "Back to the full path" un-skips what it can and lists what stays skipped, with the title that needs it.
+- **Under the owner's skip rule (D32), switching unlocks but does not move readiness or "Required time left"** (gap D33). Once on the path, the time tile adds "Essential path · Xh".
+- **Recaps**: `extras.ts` has a spoiler recap for each of the 15 recommended titles. The skip dialog shows it behind its toggle. The owner should read them once (gap C37).
+- **Fixed on the way.**
+  - The page sections share one stacking level, so the archive below painted over the pace panel: over its new button on desktop, and over all of it on phones, where the panel is pinned to the bottom. The strip's section is now lifted while the panel is open, and only then, so it never covers the sticky toolbar.
+  - The "Next:" pill hides meanwhile, as it does for the filter sheet.
+
+*Tests.*
+- `tests/unit/triage.test.tsx` (9):
+  - the list is exactly the readiness set (40 + 15), and every tier is derived;
+  - a recommended title still locks;
+  - recaps exist for exactly the recommended titles;
+  - at 14% with 2 h a night for 17 days the full path does not fit and the Essential path is shorter;
+  - switching is one triage `bulk` that unlocks The First Avenger and leaves readiness and time left alone;
+  - back to the full path un-skips 12 and keeps the 3 that a watched title needs;
+  - manual skips are left alone;
+  - the dialog's slider, both columns, the confirmation list and the way back.
+- `tests/e2e/triage.spec.ts` (3 sizes, browser clock pinned to 1 December): at 14%, the pace panel opens the dialog at 34 hours; the full path is short and the Essential path shows its titles; switching skips 10 titles with reason "triage", readiness stays at 14%, the strip shows the Essential path and the billboard moves to the next essential title; the way back un-skips all 10.
+- Updated: the card badge and the Mission filter's text in `tests/unit/archive-views.test.tsx`.
+
+**Verification after 3.2, 2026-12-01** (scratch databases only):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 411 passed in 21 files; `npm run build`: OK.
+- Browser suite against a production build: 129 passed, 6 skipped, in 8.4 minutes. It showed the toolbar wrapping at 1366 px (first card 711 px); after the narrower buttons, the screenshot, archive and phone-fit specs passed again (18 of 18) with the numbers back: 1440 664 / 6,278 px, 1366 663 / 6,277 px, 390 922 / 12,274 px; text under 11 px 0; no overflow.
+- Looked at: the dialog at 1440 and 390, and the archive toolbar at 1366 before and after the fix.
+- `marvel-vault.db` was not used by any run of this package. `src/lib/watch-links.ts` and `public/watch-links.csv` untouched. No commit or push.

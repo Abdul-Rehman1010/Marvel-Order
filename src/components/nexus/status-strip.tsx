@@ -50,12 +50,18 @@ export function StatusStrip({
   daysUntilDoomsday,
   trackStats,
   universe,
+  essentialRemainingSeconds = null,
+  onOpenTriage,
 }: {
   doomsdayStats: Stats;
   doomsdayComplete: boolean;
   daysUntilDoomsday: number;
   trackStats: Stats;
   universe: Universe;
+  /** On the Essential path (3.2): the essential titles' time still to watch; `null` when not on it. */
+  essentialRemainingSeconds?: number | null;
+  /** Opens the Essential-path dialog (from the pace panel). */
+  onOpenTriage?: () => void;
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [paceOpen, setPaceOpen] = useState(false);
@@ -102,6 +108,7 @@ export function StatusStrip({
         <div className="strip-copy">
           <small>REQUIRED TIME LEFT</small>
           <strong>{formatDuration(doomsdayStats.remainingRuntime)}</strong>
+          {essentialRemainingSeconds !== null && <em className="strip-essential">Essential path · {formatDuration(essentialRemainingSeconds)}</em>}
         </div>
         {perDay !== null && (
           <button type="button" className="pace-chip" aria-expanded={paceOpen} aria-controls={paceId} onClick={() => setPaceOpen((open) => !open)}>
@@ -110,7 +117,16 @@ export function StatusStrip({
         )}
         {paceOpen && perDay !== null && (
           <div id={paceId} className="pace-popover" role="group" aria-label="Viewing pace">
-            <PacePlanner remainingSeconds={doomsdayStats.remainingRuntime} daysLeft={daysUntilDoomsday} complete={doomsdayComplete} />
+            <PacePlanner
+              remainingSeconds={doomsdayStats.remainingRuntime}
+              daysLeft={daysUntilDoomsday}
+              complete={doomsdayComplete}
+              onEssentialPath={essentialRemainingSeconds !== null}
+              onOpenTriage={onOpenTriage ? () => {
+                setPaceOpen(false);
+                onOpenTriage();
+              } : undefined}
+            />
           </div>
         )}
       </div>
