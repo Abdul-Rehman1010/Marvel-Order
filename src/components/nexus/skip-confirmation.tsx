@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import type { ContentItem } from "@/lib/catalogue/types";
 import type { SkipImpact } from "@/lib/client/feedback";
+import { ACTIVE_MISSION, countsTowardReadiness } from "@/lib/missions";
 import { useDialogBehavior } from "@/lib/use-motion";
 
 /**
@@ -32,6 +33,8 @@ export function SkipConfirmation({
   const facts = [
     ...(unlocks.length ? [`Skipping it unlocks ${unlocks[0].title}${unlocks.length > 1 ? ` and ${unlocks.length - 1} more` : ""}.`] : []),
     ...(item.required ? [] : ["Optional titles never lock anything, so this only takes it off your list."]),
+    // A skip only unlocks (2026-12-01): readiness and the time left still count it until it is watched.
+    ...(countsTowardReadiness(ACTIVE_MISSION, item) ? [`Its time still counts toward ${ACTIVE_MISSION.shortTitle} readiness until you watch it.`] : []),
     ...(kept > 0 ? [`Your ${kept} watched episode${kept === 1 ? " stays" : "s stay"}.`] : []),
     "You can un-skip it later, or still mark it watched.",
   ];

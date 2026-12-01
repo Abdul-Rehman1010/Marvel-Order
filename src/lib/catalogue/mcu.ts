@@ -49,6 +49,14 @@ export const mcu: ContentItem[] = [
   }),
   movie("shang-chi", "Shang-Chi and the Legend of the Ten Rings", "2021-09-03", 132, "Phase Four", "Shang-Chi and the Legend of the Ten Rings"),
   { ...movie("eternals", "Eternals", "2021-11-05", 156, "Phase Four", "Eternals (film)"), required: false, lore: "Optional cosmic history: it expands the MCU's ancient mythology but does not gate the required road to Doomsday." },
+  // Moved here from the Street-Level saga and made required for Doomsday (owner, 2026-12-01). The
+  // id is unchanged, so saved progress keeps working. Echo (Street-Level) still requires it.
+  series("hawkeye", "Hawkeye", "2021-11-24", [49, 51, 44, 42, 46, 61], true, "Phase Four", {
+    wikiTitle: "Hawkeye",
+    summary: "Clint Barton teams with skilled young archer Kate Bishop when a threat connected to his past disrupts Christmas in New York.",
+    lore: "Required for Doomsday. In release order after Eternals, it carries the Avengers' consequences into New York and leads on to Echo in the Street-Level saga.",
+    episodeTitles: ["Never Meet Your Heroes", "Hide and Seek", "Echoes", "Partners, Am I Right?", "Ronin", "So This Is Christmas?"],
+  }),
   movie("no-way-home", "Spider-Man: No Way Home", "2021-12-17", 148, "Phase Four", "Spider-Man: No Way Home"),
   series("moon-knight", "Moon Knight", "2022-03-30", [47, 53, 51, 51, 47, 44], false, "Phase Four", {
     wikiTitle: "Moon Knight (miniseries)",
@@ -115,4 +123,20 @@ export const mcu: ContentItem[] = [
     wikiTitle: "Your Friendly Neighborhood Spider-Man season 2",
     dataPending: true,
   }),
+  // The finale of the Doomsday mission (package 3.1, src/lib/missions.ts). Its runtime is not
+  // announced: 0 here, shown as "TBD", and it is still one tickable unit. It also needs the last
+  // required X-Men film, so it unlocks exactly when the whole readiness set is cleared.
+  {
+    ...movie(
+      "avengers-doomsday",
+      "Avengers: Doomsday",
+      "2026-12-18",
+      0,
+      "Phase Six",
+      "Avengers: Doomsday",
+      "Every road ends here: the Avengers and their allies from across the multiverse face Victor von Doom.",
+      "The mission finale. It needs every title in Doomsday readiness, MCU and X-Men alike, and opens on its release day.",
+    ),
+    alsoRequires: ["deadpool-wolverine"],
+  },
 ];

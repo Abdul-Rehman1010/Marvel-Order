@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { ArrowLeft, ArrowRight, Check, CheckCheck, CircleHelp, ListChecks, Plus, SkipForward, X, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -23,7 +22,7 @@ import {
 import { formatDuration, formatRuntimeOf } from "@/lib/engine/format";
 import type { Action } from "@/lib/engine/reducer";
 import { indexOf, isWatchedComplete, type ViewingIndex, type ViewingState } from "@/lib/engine/state";
-import { posterUrl } from "@/lib/media";
+import { PosterImage } from "@/components/nexus/poster-image";
 import { useDialogBehavior } from "@/lib/use-motion";
 
 /** Why the catch-up was not saved: the rules refused it here, or the server did. */
@@ -49,7 +48,7 @@ function metaOf(item: ContentItem) {
 function Thumb({ item }: { item: ContentItem }) {
   return (
     <span className="catchup-thumb" aria-hidden="true">
-      <Image src={posterUrl(item)} alt="" fill sizes="36px" />
+      <PosterImage item={item} sizes="36px" />
     </span>
   );
 }

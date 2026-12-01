@@ -235,7 +235,8 @@ describe("regressions: bugs the pre-1.3 code had", () => {
     const { client } = await newDatabase();
     await act(client, bulk([...WATCHABLE_IDS.filter((id) => item(id).universe === "mcu"), "xmen-2000"]));
 
-    const stats = getStats(MCU_CONTENT, indexOf(await stored(client)), { includeOptional: true });
+    // Without the finale (3.1): it is not released on NOW, so it cannot be in the account yet.
+    const stats = getStats(MCU_CONTENT.filter((entry) => entry.id !== "avengers-doomsday"), indexOf(await stored(client)), { includeOptional: true });
 
     expect(item("friendly-spider-man-2").dataPending).toBe(true);
     expect(stats).toMatchObject({ percent: 100, complete: true, remainingUnits: 0, remainingRuntime: 0 });
@@ -745,7 +746,7 @@ describe("POST /api/progress", () => {
 describe("the full account fixture", () => {
   it("is every dependent the plan counts", () => {
     // Guards the numbers the regression tests above rely on.
-    expect(dependents("iron-man")).toHaveLength(60);
-    expect(WATCHABLE_IDS).toHaveLength(91);
+    expect(dependents("iron-man")).toHaveLength(61); // 60 before the finale joined (3.1)
+    expect(WATCHABLE_IDS).toHaveLength(91); // 93 titles less the unpublished series and the unreleased finale
   });
 });

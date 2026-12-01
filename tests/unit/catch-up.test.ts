@@ -65,24 +65,26 @@ describe("closing the selection over prerequisites", () => {
     expect(ids.filter((id) => item(id).universe === "xmen")).toEqual(["xmen-2000"]);
   });
 
-  it("Hawkeye adds everything through Endgame", () => {
-    const { ids, neededBy } = closeOverPrerequisites(["hawkeye"]);
-    expect(ids.filter((id) => item(id).universe === "mcu")).toEqual(THROUGH_ENDGAME);
-    expect(neededBy.get("endgame")).toBe("hawkeye");
-    expect(neededBy.get("iron-man")).toBe("hawkeye");
+  it("Echo adds Hawkeye and every required MCU title before it", () => {
+    // Since Hawkeye moved into the MCU (2026-12-01) it follows the release chain, so Echo needs the MCU through Hawkeye.
+    const { ids, neededBy } = closeOverPrerequisites(["echo"]);
+    expect(ids.filter((id) => item(id).universe === "mcu")).toEqual(requiredThrough(MCU_CONTENT, "hawkeye"));
+    expect(neededBy.get("hawkeye")).toBe("echo");
+    expect(neededBy.get("endgame")).toBe("echo");
+    expect(neededBy.get("iron-man")).toBe("echo");
   });
 
   it("the Street-Level step ticks what a ticked season needs and notes what it adds from the MCU", () => {
-    const choices = streetChoices(draft({ streetPicks: ["defenders-the-defenders", "hawkeye"] }), NOW);
+    const choices = streetChoices(draft({ streetPicks: ["defenders-the-defenders", "echo"] }), NOW);
     const defendersNeeds = ancestors("defenders-the-defenders");
     expect(defendersNeeds.length).toBeGreaterThan(0);
     for (const id of defendersNeeds) {
       expect(choices.checked.has(id)).toBe(true);
       expect(choices.neededBy.get(id)).toBe("defenders-the-defenders");
     }
-    expect(choices.crossFor.get("hawkeye")?.at(-1)?.id).toBe("endgame");
-    // With the MCU already picked through Endgame, Hawkeye adds nothing new from it.
-    expect(streetChoices(draft({ mcuPoint: "endgame", streetPicks: ["hawkeye"] }), NOW).crossFor.has("hawkeye")).toBe(false);
+    expect(choices.crossFor.get("echo")?.at(-1)?.id).toBe("hawkeye");
+    // With the MCU already picked through Hawkeye, Echo adds nothing new from it.
+    expect(streetChoices(draft({ mcuPoint: "hawkeye", streetPicks: ["echo"] }), NOW).crossFor.has("echo")).toBe(false);
   });
 });
 

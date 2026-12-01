@@ -4,29 +4,35 @@
  * - A series flagged `dataPending` counts for nothing: 0 units, 0 runtime, and it is not one of
  *   the titles that have to be finished. Its episodes cannot be ticked, so counting them would
  *   make 100% unreachable.
- * - For a skipped title, the units already watched count as watched; the rest are "skipped".
- *   Skipped units are left out of the totals, the remaining time and the percentage.
+ * - A skip only unlocks the titles after it (owner decision, 2026-12-01). A skipped title's
+ *   unwatched units stay in the totals, the remaining units and time, and the percentage, until
+ *   they are watched. `skippedUnits` / `skippedRuntime` say how much of what remains is skipped.
+ *   (From 1.3 to 2026-12-01 skipped units were left out of all of them.)
  * - Percent is by runtime: watched ÷ (watched + remaining). It is capped at 99 until every
- *   counted title is satisfied (watched or skipped), and is exactly 100 from then on.
+ *   counted title is fully watched, and is exactly 100 from then on.
  */
 import { CONTENT_BY_ID } from "../catalogue";
 import type { ContentItem } from "../catalogue/types";
-import { isSatisfied, isUnitOf, isWatchedComplete, progressKey, type ViewingIndex, type ViewingState } from "./state";
+import { isUnitOf, isWatchedComplete, progressKey, type ViewingIndex, type ViewingState } from "./state";
 
 export type Stats = {
   /** 0–100. 100 exactly when `complete`. */
   percent: number;
   /** 0–1. 1 exactly when `complete`. */
   ratio: number;
-  /** Every counted title is watched or skipped. */
+  /** Every counted title is fully watched. A skip does not count. */
   complete: boolean;
-  /** Units that count: watched + remaining. Skipped units are not included. */
+  /** Units that count: watched + remaining. */
   totalUnits: number;
   watchedUnits: number;
+  /** Units still to watch, skipped ones included. */
   remainingUnits: number;
+  /** The part of `remainingUnits` that belongs to skipped titles. */
   skippedUnits: number;
   watchedRuntime: number;
+  /** Runtime still to watch, skipped titles included. */
   remainingRuntime: number;
+  /** The part of `remainingRuntime` that belongs to skipped titles. */
   skippedRuntime: number;
   /** Titles that are skipped and not fully watched. */
   skippedTitles: number;
@@ -38,7 +44,7 @@ export type Stats = {
   watchedSpecials: number;
   totalEpisodes: number;
   watchedEpisodes: number;
-  /** Episodes still to watch (skipped ones excluded). */
+  /** Episodes still to watch (skipped ones included). */
   remainingEpisodes: number;
   /** The set includes a series whose episodes are not published yet, so more runtime is coming. */
   pendingRuntime: boolean;
@@ -76,18 +82,19 @@ export function getStats(items: readonly ContentItem[], index: ViewingIndex, opt
         watchedUnits += 1;
         watchedRuntime += unit.runtime;
         if (isEpisode) watchedEpisodes += 1;
-      } else if (skipped) {
-        skippedUnits += 1;
-        skippedRuntime += unit.runtime;
       } else {
         remainingUnits += 1;
         remainingRuntime += unit.runtime;
         if (isEpisode) remainingEpisodes += 1;
+        if (skipped) {
+          skippedUnits += 1;
+          skippedRuntime += unit.runtime;
+        }
       }
     }
   }
 
-  const complete = counted.every((item) => isSatisfied(item, index));
+  const complete = counted.every((item) => isWatchedComplete(item, index));
   const countedRuntime = watchedRuntime + remainingRuntime;
   const ratio = complete ? 1 : countedRuntime > 0 ? Math.min(0.99, watchedRuntime / countedRuntime) : 0;
 

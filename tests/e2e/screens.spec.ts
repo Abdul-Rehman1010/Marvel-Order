@@ -46,7 +46,8 @@ type LayoutMetrics = {
   clientWidth: number;
 };
 
-async function measureLayout(page: Page): Promise<LayoutMetrics> {
+/** Visible text rendered below 11px, as `<size>px "<text>" in <selector>` (package 2.8: none may remain). */
+async function findSmallText(page: Page): Promise<{ count: number; samples: string[] }> {
   return page.evaluate(() => {
     const samples: string[] = [];
     let small = 0;
@@ -62,20 +63,25 @@ async function measureLayout(page: Page): Promise<LayoutMetrics> {
       if (box.width < 2 || box.height < 2) continue; // visually hidden (sr-only) text
       if (parseFloat(style.fontSize) < 11) {
         small += 1;
-        if (samples.length < 40) samples.push(`${parseFloat(style.fontSize)}px "${text.slice(0, 40)}"`);
+        if (samples.length < 40) samples.push(`${parseFloat(style.fontSize)}px "${text.slice(0, 40)}" in ${element.tagName.toLowerCase()}.${String(element.className).trim().split(/\s+/).join(".")}`);
       }
     }
+    return { count: small, samples };
+  });
+}
+
+async function measureLayout(page: Page): Promise<LayoutMetrics> {
+  const { count: small, samples } = await findSmallText(page);
+  return page.evaluate(() => {
     const firstCard = document.querySelector(".timeline-card");
     return {
       viewport: { width: window.innerWidth, height: window.innerHeight },
       firstCardTop: firstCard ? Math.round(firstCard.getBoundingClientRect().top + window.scrollY) : -1,
       pageHeight: document.documentElement.scrollHeight,
-      textNodesUnder11px: small,
-      smallTextSamples: samples,
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     };
-  });
+  }).then((layout) => ({ ...layout, textNodesUnder11px: small, smallTextSamples: samples }));
 }
 
 async function expectNoHorizontalOverflow(page: Page, where: string) {
@@ -93,6 +99,9 @@ function shotWriter(testInfo: TestInfo) {
     dir,
     async take(page: Page, name: string) {
       await settle(page);
+      // Package 2.8: no screen may show text under 11px.
+      const small = await findSmallText(page);
+      expect.soft(small.samples, `${name}: text under 11px`).toEqual([]);
       await page.screenshot({
         path: path.join(dir, `${name}.png`),
         animations: "disabled",

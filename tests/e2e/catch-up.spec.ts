@@ -82,7 +82,7 @@ test("a new account catches up 'Through Endgame' in under a minute; readiness ju
   expect(cspViolations, "Content Security Policy violations").toEqual([]);
 });
 
-test("the archive prompt and the account panel open the wizard; ticking Hawkeye brings in what it needs", async ({ page }, testInfo) => {
+test("the archive prompt and the account panel open the wizard; ticking Echo brings in what it needs", async ({ page }, testInfo) => {
   await useOwnClientIp(page, testInfo);
   const username = uniqueUsername(testInfo);
   await signUpViaApi(page.request, username);
@@ -102,23 +102,25 @@ test("the archive prompt and the account panel open the wizard; ticking Hawkeye 
   await page.getByRole("dialog", { name: username }).getByRole("button", { name: "Catch up on what you've watched" }).click();
   await expect(wizard).toBeVisible();
 
-  // Nothing from the films, only Hawkeye: the MCU through Endgame comes with it, and Review says why.
+  // Nothing from the films, only Echo: Hawkeye and the MCU before it come with it, and Review says why.
+  // (Hawkeye was the example until it moved into the MCU on 2026-12-01.)
   await wizard.getByRole("button", { name: "Next", exact: true }).click();
   await wizard.getByRole("button", { name: "Next", exact: true }).click();
-  await wizard.getByRole("checkbox", { name: /^Hawkeye/ }).check();
-  await expect(wizard).toContainText("Also adds 22 earlier titles it needs, through Avengers: Endgame");
+  await wizard.getByRole("checkbox", { name: /^Echo/ }).check();
+  await expect(wizard).toContainText("Also adds 29 earlier titles it needs, through Hawkeye");
   await wizard.getByRole("button", { name: "Review", exact: true }).click();
-  await expect(wizard.getByRole("region", { name: "MCU" }).getByText("Added: Hawkeye needs it")).toHaveCount(22);
+  await expect(wizard.getByRole("region", { name: "MCU" }).getByText("Added: Echo needs it")).toHaveCount(29);
   // Not seen Iron Man after all: it becomes a skip, and everything after it stays unlocked.
   await wizard.getByRole("button", { name: "Haven't seen Iron Man", exact: true }).click();
   await expect(wizard).toContainText("and skip 1 title.");
-  await wizard.getByRole("button", { name: "Mark 22 titles watched and skip 1" }).click();
+  await wizard.getByRole("button", { name: "Mark 29 titles watched and skip 1" }).click();
   await expect(wizard).toBeHidden();
 
   await expect(card(page, "iron-man").locator(".skip-chip")).toHaveText("Skipped");
   await expect(card(page, "endgame").locator(".card-state.watched")).toBeVisible();
-  await page.getByRole("tab", { name: "Street-Level saga" }).click();
   await expect(card(page, "hawkeye").locator(".card-state.watched")).toBeVisible();
+  await page.getByRole("tab", { name: "Street-Level saga" }).click();
+  await expect(card(page, "echo").locator(".card-state.watched")).toBeVisible();
   await expect(page.locator(".catchup-prompt")).toHaveCount(0);
   await waitForSync(page);
   const { state } = await (await page.request.get("/api/progress")).json();

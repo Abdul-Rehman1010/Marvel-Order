@@ -4,7 +4,7 @@
 .command-palette { width: min(600px, calc(100vw - 32px)); max-height: min(70vh, 560px); position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: linear-gradient(160deg, var(--raised), var(--canvas)); box-shadow: 0 30px 90px rgb(0 0 0 / 55%); animation: dialog-in .2s ease both; }
 .palette-search { padding: 14px 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); color: var(--muted); }
 .palette-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 15px; }
-.palette-search kbd { padding: 3px 6px; border: 1px solid var(--border); border-radius: 5px; color: var(--muted); font: 700 10px/1 var(--display); }
+.palette-search kbd { padding: 3px 6px; border: 1px solid var(--border); border-radius: 5px; color: var(--muted); font: 700 11px/1 var(--display); }
 .palette-quick-row { padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 7px; border-bottom: 1px solid var(--border); }
 .palette-quick-row button { padding: 6px 11px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 99px; background: var(--base); color: var(--secondary); cursor: pointer; font: 700 11px/1 var(--display); }
 .palette-quick-row button:hover { color: var(--text); border-color: var(--accent); }
@@ -19,7 +19,7 @@
 .palette-row.active .palette-state, .palette-row:hover .palette-state { color: var(--accent); }
 .palette-empty { padding: 40px 20px; display: grid; justify-items: center; gap: 8px; color: var(--muted); text-align: center; }
 .palette-hints { padding: 9px 14px; display: flex; flex-wrap: wrap; gap: 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
-.palette-hints kbd { padding: 2px 5px; margin-right: 2px; border: 1px solid var(--border); border-radius: 4px; font: 700 10px/1 var(--display); }
+.palette-hints kbd { padding: 2px 5px; margin-right: 2px; border: 1px solid var(--border); border-radius: 4px; font: 700 11px/1 var(--display); }
 @media (max-width: 580px) {
   .palette-shell { padding-top: max(8vh, env(safe-area-inset-top)); }
   .command-palette { max-height: calc(100vh - 64px); max-height: calc(100dvh - 64px); }

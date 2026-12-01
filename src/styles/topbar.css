@@ -5,7 +5,7 @@
 .brand-lockup { display: flex; align-items: center; gap: 12px; }
 .brand-lockup > div:last-child { display: grid; line-height: 1; }
 .brand-lockup strong { font: 750 18px/1 var(--display); letter-spacing: .17em; }
-.brand-lockup small { margin-top: 5px; color: var(--muted); font: 650 9px/1 var(--display); letter-spacing: .15em; }
+.brand-lockup small { margin-top: 5px; color: var(--muted); font: 650 11px/1 var(--display); letter-spacing: .15em; }
 .brand-mark { width: 36px; aspect-ratio: 1; display: grid; place-items: center; border: 1px solid rgb(168 255 96 / 54%); background: linear-gradient(145deg, rgb(70 224 124 / 24%), rgb(168 255 96 / 14%)); box-shadow: inset 0 0 16px rgb(168 255 96 / 8%), 0 0 18px rgb(70 224 124 / 8%); clip-path: polygon(22% 0, 100% 0, 100% 78%, 78% 100%, 0 100%, 0 22%); }
 .brand-mark span { color: var(--mcu); font: 800 20px/1 var(--display); }
 .brand-lockup.compact .brand-mark { width: 31px; }
@@ -26,7 +26,7 @@
 .operator-name:hover, .operator-name:focus-visible { border-color: var(--border); background: var(--base); color: var(--text); }
 .operator-name > span { display: grid; line-height: 1.1; }
 .operator-alert { width: 8px; height: 8px; position: absolute; top: 5px; right: 5px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
-.operator-name small { color: var(--muted); font-size: 9px; letter-spacing: .12em; }
+.operator-name small { color: var(--muted); font-size: 11px; letter-spacing: .12em; }
 .operator-name strong { margin-top: 3px; max-width: 130px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
 .icon-button { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 9px; background: var(--base); color: var(--secondary); cursor: pointer; transition: .2s ease; }
 .icon-button:hover { color: var(--text); border-color: var(--accent); background: var(--hover); }

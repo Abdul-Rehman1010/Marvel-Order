@@ -34,7 +34,9 @@ import {
   EMPTY_STATE,
   isOutstanding,
   isSkipped,
+  isWatchedComplete,
   lockReason,
+  missingPrerequisite,
   outOfOrderTitles,
   progressKey,
   watchedUnitCount,
@@ -42,10 +44,11 @@ import {
 } from "@/lib/engine/state";
 import { getStats } from "@/lib/engine/stats";
 import type { FirstScreen } from "@/lib/first-screen";
+import { ACTIVE_MISSION, countsTowardReadiness, isMissionFinale, missionFinale, missionLocalMoment, missionMoment, missionStats } from "@/lib/missions";
 import { normalizeWatchTitle } from "@/lib/watch-links";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useGlassSpotlight } from "@/lib/use-motion";
-import { DoomClock } from "@/components/nexus/doom-clock";
+import { DoomClock, hasArrived } from "@/components/nexus/doom-clock";
 import { ToastStack, type DelightToast, type DelightToastInput } from "@/components/nexus/toast-stack";
 import { CommandPalette } from "@/components/nexus/command-palette";
 import { LoreExperience } from "@/components/nexus/lore-experience";
@@ -69,13 +72,14 @@ type User = { id: string; username: string };
 
 const browserApiRequest: NexusApiRequest = (path, init) => fetch(path, init);
 
-/** Midnight at the start of release day, in the viewer's time zone. */
-const DOOMSDAY = new Date("2026-12-18T00:00:00");
 /**
- * The same date at midnight UTC. The server and the first client render (hydration) use it, so they
- * agree whatever the two time zones are; the viewer's own midnight takes over right after (2.4 step C).
+ * The mission the dashboard counts down to (3.1, src/lib/missions.ts) and the title it ends on. The
+ * countdown reaches zero at midnight on the mission date in the viewer's time zone. The server and
+ * the first client render (hydration) use midnight UTC instead, so they agree whatever the two time
+ * zones are; the viewer's own midnight takes over right after (2.4 step C).
  */
-const DOOMSDAY_UTC = new Date("2026-12-18T00:00:00Z");
+const MISSION = ACTIVE_MISSION;
+const FINALE = missionFinale(MISSION);
 
 function useCountdown() {
   const [now, setNow] = useState(() => Date.now());
@@ -84,7 +88,7 @@ function useCountdown() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const seconds = Math.max(0, Math.floor((DOOMSDAY.getTime() - now) / 1000));
+  const seconds = Math.max(0, Math.floor((missionLocalMoment(MISSION) - now) / 1000));
   return {
     days: Math.floor(seconds / 86400),
     hours: Math.floor((seconds % 86400) / 3600),
@@ -94,9 +98,9 @@ function useCountdown() {
 }
 
 /**
- * The billboard's countdown (2.6): a compact clock, and on phones a chip ("32d 17h to Doomsday").
- * The ticking values render only after hydration: the server cannot know the viewer's second or
- * time zone.
+ * The billboard's countdown (2.6): a compact clock, and on phones a chip ("32d 17h to Doomsday",
+ * then "Doomsday is here"). The ticking values render only after hydration: the server cannot know
+ * the viewer's second or time zone.
  */
 function DoomsdayCountdown() {
   const countdown = useCountdown();
@@ -104,10 +108,12 @@ function DoomsdayCountdown() {
   const live = hydrated ? countdown : null;
   return (
     <>
-      <DoomClock countdown={live} compact />
+      <DoomClock countdown={live} compact mission={MISSION} />
       <p className="doom-chip">
         <span className="pulse-dot" aria-hidden="true" />
-        {live ? `${live.days}d ${String(live.hours).padStart(2, "0")}h` : "--d --h"} to Doomsday
+        {hasArrived(live)
+          ? `${MISSION.shortTitle} is here`
+          : `${live ? `${live.days}d ${String(live.hours).padStart(2, "0")}h` : "--d --h"} to ${MISSION.shortTitle}`}
       </p>
     </>
   );
@@ -257,16 +263,19 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   const items = universe === "mcu" ? MCU_CONTENT : universe === "xmen" ? XMEN_CONTENT : STREET_CONTENT;
   const itemIndexById = useMemo(() => new Map(items.map((entry, index) => [entry.id, index])), [items]);
   const trackStats = useMemo(() => getStats(items, viewing, { includeOptional: true }), [items, viewing]);
-  const doomsdayStats = useMemo(() => getStats([...MCU_CONTENT, ...XMEN_CONTENT], viewing), [viewing]);
+  // Readiness: the mission's readiness set only, never the finale (3.1).
+  const doomsdayStats = useMemo(() => missionStats(MISSION, viewing), [viewing]);
+  const doomsdayComplete = doomsdayStats.complete;
   const visibleItems = items.filter((item) => {
-    if (requirementFilter === "doomsday") return item.required && item.universe !== "street";
+    if (requirementFilter === "doomsday") return countsTowardReadiness(MISSION, item) || isMissionFinale(item);
     if (requirementFilter === "optional") return !item.required;
     return true;
   }).filter((item) => {
     if (formatFilter !== "all") return item.kind === formatFilter;
     return true;
   }).filter((item) => {
-    if (progressFilter === "unwatched") return isOutstanding(item, viewing);
+    // Not fully watched: skipped titles too (2026-12-01); "Skipped" lists only those.
+    if (progressFilter === "unwatched") return !isWatchedComplete(item, viewing);
     if (progressFilter === "skipped") return isSkipped(item, viewing);
     return true;
   }).filter((item) => item.title.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()));
@@ -281,6 +290,11 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   // When each title was watched, for "Watched · {date}" on its card.
   const watchedOn = useMemo(() => watchedDates(viewingState.rows), [viewingState]);
   const nextRequired = items.find((item) => item.required && isOutstanding(item, viewing));
+  // The billboard's title. Once every readiness title is cleared (watched, or skipped: a skip
+  // unlocks) the finale takes it on every mission tab, not only on the one whose list holds it (3.1).
+  const readinessCleared = missingPrerequisite(FINALE, viewing) === null;
+  const billboardItem = nextRequired
+    ?? (readinessCleared && MISSION.universes.includes(universe) && isOutstanding(FINALE, viewing) ? FINALE : undefined);
   // The next title sits in a phase group that is folded away.
   const nextFolded = Boolean(nextRequired && !filtering && isPhaseCollapsed(phaseKey(universe, nextRequired.phase), collapsedPhases, startCollapsed.phases));
   const nextByUniverse = useMemo<Partial<Record<Universe, ContentItem>>>(() => ({
@@ -591,8 +605,7 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
   if (loadError) return <main className="loading-screen error-screen"><Zap size={34} /><p className="eyebrow">ARCHIVE LINK INTERRUPTED</p><h1>{loadError}</h1><button className="primary-action" onClick={loadProgress}>Retry connection <ArrowRight size={17} /></button></main>;
   if (!user) return <AuthScreen key={signedOutNotice} onAuthenticated={handleAuthenticated} request={request} initialNotice={signedOutNotice} />;
 
-  const doomsdayComplete = doomsdayStats.complete;
-  const daysUntilDoomsday = Math.max(0, Math.ceil(((hydrated ? DOOMSDAY : DOOMSDAY_UTC).getTime() - now) / 86400000));
+  const daysUntilDoomsday = Math.max(0, Math.ceil(((hydrated ? missionLocalMoment(MISSION) : missionMoment(MISSION)) - now) / 86400000));
   const offline = progress.status === "offline";
   // "idle" once every change is saved; the browser tests wait for it before reloading.
   const syncState = offline ? "offline" : progress.outbox.length ? "saving" : "idle";
@@ -617,14 +630,15 @@ export default function MarvelNexus({ initial, request = browserApiRequest }: { 
       <UpNextHero
         universe={universe}
         items={items}
-        next={nextRequired}
+        next={billboardItem}
         viewing={viewing}
         now={now}
         doomsdayComplete={doomsdayComplete}
+        finaleWatched={isWatchedComplete(FINALE, viewing)}
         nextByUniverse={nextByUniverse}
         inProgressSeries={inProgressSeries}
-        watchUrl={nextRequired ? watchCatalogue.links.get(normalizeWatchTitle(nextRequired.title)) : undefined}
-        saving={nextRequired ? isTitlePending(progress.pending, nextRequired) : false}
+        watchUrl={billboardItem ? watchCatalogue.links.get(normalizeWatchTitle(billboardItem.title)) : undefined}
+        saving={billboardItem ? isTitlePending(progress.pending, billboardItem) : false}
         clock={<DoomsdayCountdown />}
         onMark={(item, episode) => toggle(item, episode, true)}
         onOpen={openTitle}

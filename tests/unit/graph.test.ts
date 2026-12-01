@@ -162,6 +162,8 @@ describe("the real catalogue", () => {
       "multiverse-of-madness": { alsoRequires: ["xmen-2000"] },
       deadpool: { requires: ["xmen-2000"] },
       "deadpool-2": { requires: ["deadpool"] },
+      // 3.1: the mission finale also needs the last required X-Men film, so its lock is the whole readiness set.
+      "avengers-doomsday": { alsoRequires: ["deadpool-wolverine"] },
     });
   });
 
@@ -187,25 +189,26 @@ describe("the real catalogue", () => {
       "moon-knight": prerequisites("moon-knight"),
     }).toEqual({
       endgame: 21,
-      "multiverse-of-madness": 30,
-      hawkeye: 22,
-      echo: 23,
+      "multiverse-of-madness": 31, // 30 before Hawkeye moved into the MCU (2026-12-01)
+      hawkeye: 28, // 22 (Endgame's chain) while it was a Street-Level title; Hawkeye moved into the MCU (2026-12-01)
+      echo: 29, // 23 before
       deadpool: 1,
       "deadpool-2": 2,
       logan: 8,
       "deadpool-wolverine": 10,
       "born-again-1": 7,
-      visionquest: 43, // 44 until Secret Invasion became optional (2026-12-01)
+      visionquest: 44, // 44 until Secret Invasion became optional, 43 until Hawkeye moved into the MCU (2026-12-01)
       "moon-knight": 0,
     });
 
-    expect(dependents("iron-man")).toHaveLength(60);
-    expect(dependents("endgame")).toHaveLength(39);
+    // Each one more since 3.1: the finale, Avengers: Doomsday, depends on them.
+    expect(dependents("iron-man")).toHaveLength(61);
+    expect(dependents("endgame")).toHaveLength(40);
     const fromXmen = dependents("xmen-2000").map((id) => CONTENT_BY_ID.get(id)!.universe);
     expect({ total: fromXmen.length, xmen: fromXmen.filter((u) => u === "xmen").length, mcu: fromXmen.filter((u) => u === "mcu").length }).toEqual({
-      total: 41,
+      total: 42,
       xmen: 13,
-      mcu: 28,
+      mcu: 29,
     });
   });
 
@@ -277,7 +280,7 @@ describe("the real catalogue", () => {
     it("spot checks", () => {
       expect(parents("iron-man-2")).toEqual(["incredible-hulk"]);
       expect(parents("multiverse-of-madness")).toEqual(["no-way-home", "xmen-2000"]);
-      expect(parents("hawkeye")).toEqual(["endgame"]);
+      expect(parents("hawkeye")).toEqual(["shang-chi"]); // ["endgame"] before Hawkeye moved into the MCU (2026-12-01)
       expect(parents("deadpool-2")).toEqual(["deadpool"]);
       expect(parents("defenders-the-defenders")).toEqual([
         "defenders-daredevil-2",

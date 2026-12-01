@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { UpNextHero } from "@/components/nexus/up-next-hero";
 import { MCU_CONTENT, STREET_CONTENT, type ContentItem, type Universe } from "@/lib/content";
-import { EMPTY_STATE, indexOf } from "@/lib/engine/state";
+import { EMPTY_STATE, indexOf, type ViewingIndex } from "@/lib/engine/state";
 
 import { NOW, item } from "../helpers/viewing";
 
@@ -23,6 +23,8 @@ function renderHero(options: {
   nextByUniverse?: Partial<Record<Universe, ContentItem>>;
   inProgressSeries?: ContentItem[];
   doomsdayComplete?: boolean;
+  finaleWatched?: boolean;
+  viewing?: ViewingIndex;
   watchUrl?: string;
 }) {
   const handlers = { onMark: vi.fn(), onOpen: vi.fn(), onOpenItem: vi.fn() };
@@ -31,9 +33,10 @@ function renderHero(options: {
       universe={options.universe ?? "mcu"}
       items={options.items ?? MCU_CONTENT}
       next={options.next}
-      viewing={indexOf(EMPTY_STATE)}
+      viewing={options.viewing ?? indexOf(EMPTY_STATE)}
       now={options.now ?? NOW.getTime()}
       doomsdayComplete={options.doomsdayComplete ?? false}
+      finaleWatched={options.finaleWatched ?? false}
       nextByUniverse={options.nextByUniverse ?? {}}
       inProgressSeries={options.inProgressSeries ?? []}
       watchUrl={options.watchUrl}

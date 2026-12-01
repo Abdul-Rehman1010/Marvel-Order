@@ -77,12 +77,13 @@ describe("catch-up wizard", () => {
     expect(seasonOne).toHaveProperty("disabled", true);
     expect(screen.getByText("Ticked because Daredevil — Season 2 needs it")).toBeTruthy();
 
-    // Hawkeye needs the MCU through Endgame: the note says so, and Review lists them as added.
-    fireEvent.click(screen.getByRole("checkbox", { name: /^Hawkeye/ }));
-    expect(screen.getByText("Also adds 22 earlier titles it needs, through Avengers: Endgame")).toBeTruthy();
+    // Echo needs the MCU through Hawkeye (an MCU title since 2026-12-01): the note says so, and
+    // Review lists them as added.
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Echo/ }));
+    expect(screen.getByText("Also adds 29 earlier titles it needs, through Hawkeye")).toBeTruthy();
     next();
     const mcu = screen.getByRole("region", { name: "MCU" });
-    expect(within(mcu).getAllByText("Added: Hawkeye needs it")).toHaveLength(22);
+    expect(within(mcu).getAllByText("Added: Echo needs it")).toHaveLength(29);
   });
 
   it("after a refusal it opens at Review, names the missing title and adds it with one button", () => {

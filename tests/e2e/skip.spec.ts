@@ -1,6 +1,9 @@
 import { expect, test } from "./fixtures";
 import type { Page, TestInfo } from "@playwright/test";
 
+import { indexOf } from "../../src/lib/engine/state";
+import { DOOMSDAY, missionStats } from "../../src/lib/missions";
+
 import { chooseFilter, markWatchedViaApi, signUpViaApi, uniqueUsername, useOwnClientIp, waitForSync, watchCspViolations, watchedState, type SeedStep } from "./helpers";
 
 /**
@@ -67,18 +70,22 @@ test("skipping The Incredible Hulk from its card unlocks Iron Man 2, and the ski
   await expect(page.locator(".delight-toast.checkpoint")).toContainText("Skipped — later titles unlocked");
   await expect(page.locator(".delight-toast.checkpoint")).toContainText("Iron Man 2 is ready to watch.");
 
-  // The readiness counts show it beside watched and remaining.
+  // The readiness counts say how many remaining units are skipped. A skip only unlocks
+  // (2026-12-01): The Incredible Hulk is still part of "Remaining" until it is watched.
   await expect(page.locator(".doomsday-progress .skipped-count")).toContainText("Skipped");
   await expect(page.locator(".doomsday-progress .skipped-count dd")).toHaveText("1");
+  const onlyIronMan = missionStats(DOOMSDAY, indexOf({ rows: [{ contentId: "iron-man", episode: -1, watchedAt: "", backfilled: false }], skips: [] }));
+  await expect(page.locator(".doomsday-progress .remaining-count dd")).toHaveText(String(onlyIronMan.remainingUnits));
 
-  // The "Skipped" filter shows exactly that title; "Unwatched" leaves it out.
+  // The "Skipped" filter shows exactly that title; "Unwatched" shows it too, with the titles still to watch.
   // (On phones the filters are in a sheet behind "Filters", package 2.7.)
   await chooseFilter(page, "Filter by viewing progress", "Skipped");
   await expect(page.locator(".timeline-card")).toHaveCount(1);
   await expect(card(page, "incredible-hulk")).toBeVisible();
   await chooseFilter(page, "Filter by viewing progress", "Unwatched");
-  await expect(card(page, "incredible-hulk")).toHaveCount(0);
+  await expect(card(page, "incredible-hulk")).toBeVisible();
   await expect(card(page, "iron-man-2")).toBeVisible();
+  await expect(card(page, "iron-man")).toHaveCount(0);
 
   await waitForSync(page);
   expect(await saved(page)).toEqual({ keys: ["iron-man:-1"], skips: ["incredible-hulk"] });

@@ -6,8 +6,9 @@
  * dispatches an action, before the optimistic update is applied; comparing the updated state with
  * itself would never find anything.
  */
-import { CONTENT, MCU_CONTENT, UNIVERSE_CONTENT, XMEN_CONTENT } from "../catalogue";
+import { CONTENT, MCU_CONTENT, UNIVERSE_CONTENT } from "../catalogue";
 import type { ContentItem, Universe } from "../catalogue/types";
+import { ACTIVE_MISSION, readinessSet } from "../missions";
 import { isOutstanding, isWatchedComplete, lockReason, type ViewingIndex } from "./state";
 
 export type Milestone = {
@@ -42,7 +43,8 @@ for (const item of MCU_CONTENT) {
   else MCU_PHASES.push({ phase: item.phase, items: [item] });
 }
 
-const DOOMSDAY_ITEMS = [...MCU_CONTENT, ...XMEN_CONTENT].filter((item) => item.required);
+/** Doomsday readiness (3.1): the mission's readiness set, so never the finale itself. */
+const DOOMSDAY_ITEMS = readinessSet(ACTIVE_MISSION);
 
 /**
  * The completions the action reached, in this order: MCU phases, universes, Doomsday readiness.

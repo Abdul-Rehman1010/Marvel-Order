@@ -15,6 +15,7 @@ import { formatDuration } from "@/lib/engine/format";
 import { ancestors, graphRank } from "@/lib/engine/graph";
 import type { Action } from "@/lib/engine/reducer";
 import { isReleased } from "@/lib/engine/release";
+import { isMissionFinale } from "@/lib/missions";
 import { indexOf, isSkipped, isWatchedComplete, progressKey, unitEpisodes, type ViewingState } from "@/lib/engine/state";
 
 export type CatchUpStep = "mcu" | "xmen" | "street" | "review";
@@ -40,9 +41,13 @@ const unique = (ids: Iterable<string>) => [...new Set(ids)];
 const byGraphOrder = (a: string, b: string) => graphRank(a) - graphRank(b);
 const titleOf = (id: string) => CONTENT_BY_ID.get(id)!;
 
-/** A title the wizard offers: released, and not a series whose episode list is unpublished. */
+/**
+ * A title the wizard offers: released, not a series whose episode list is unpublished, and not a
+ * mission finale (3.1). The finale is marked from the billboard once readiness is complete; leaving
+ * it out also keeps "Everything released" from picking it on and after its release day.
+ */
 export function isSelectable(item: ContentItem, now: Date | number): boolean {
-  return isReleased(item, now) && !(item.kind === "series" && item.dataPending);
+  return isReleased(item, now) && !(item.kind === "series" && item.dataPending) && !isMissionFinale(item);
 }
 
 /** The titles of one universe the wizard offers, in release order. */

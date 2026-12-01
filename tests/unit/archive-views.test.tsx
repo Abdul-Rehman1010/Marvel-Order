@@ -238,15 +238,15 @@ describe("phase groups and collapsing (2.7)", () => {
       ["Phase One", "6/6"],
       ["Phase Two", "0/6"],
       ["Phase Three", "0/11"],
-      ["Phase Four", "0/17"],
+      ["Phase Four", "0/18"], // 17 until Hawkeye moved into the MCU (2026-12-01)
       ["Phase Five", "0/13"],
-      ["Phase Six", "0/7"],
+      ["Phase Six", "0/8"], // 7 until the finale, Avengers: Doomsday, joined in 3.1
     ]);
     // A filter shows fewer titles, but the phase's count stays the same.
     const films = MCU_CONTENT.filter((entry) => entry.kind === "movie");
     const filtered = phaseGroups("mcu", MCU_CONTENT, films, viewing);
     expect(filtered[0].items.length).toBe(6);
-    expect(filtered.find((group) => group.phase === "Phase Four")).toMatchObject({ satisfied: 0, total: 17 });
+    expect(filtered.find((group) => group.phase === "Phase Four")).toMatchObject({ satisfied: 0, total: 18 });
   });
 
   it("a phase starts collapsed when every title in it is watched or skipped", () => {

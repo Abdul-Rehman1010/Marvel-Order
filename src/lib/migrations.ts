@@ -99,6 +99,26 @@ export const MIGRATIONS: readonly Migration[] = [
       { kind: "addColumn", table: "users", column: "prefs", definition: "TEXT NOT NULL DEFAULT '{}'" },
     ],
   },
+  {
+    version: 5,
+    name: "skip Hawkeye for accounts already past it (Hawkeye moved into the MCU, 2026-12-01)",
+    // Hawkeye became a required MCU title in release order, so every title that now depends on it
+    // (frozen below: the 31 MCU titles after it, and Echo) needs it watched or skipped. An account
+    // that already watched any of them without finishing Hawkeye gets a skip on Hawkeye, the same
+    // row "Skip this title" writes: its later progress stays in order and unlocked, Hawkeye shows as
+    // "Skipped" with "Watch anyway", and any Hawkeye episodes it watched are kept. An account that
+    // finished Hawkeye, or already has a skip on it, is left alone (INSERT OR IGNORE: the key is
+    // user and title). Accounts with nothing past Hawkeye get nothing; the lock now asks them to
+    // watch it in order. Data only, so rolling the app back is safe: older code reads the skip too.
+    steps: [
+      `INSERT OR IGNORE INTO skips (user_id, content_id, reason, skipped_at)
+         SELECT DISTINCT p.user_id, 'hawkeye', 'manual', strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           FROM progress p
+          WHERE p.content_id IN ('no-way-home', 'multiverse-of-madness', 'ms-marvel', 'love-and-thunder', 'i-am-groot-1', 'she-hulk', 'werewolf-by-night', 'wakanda-forever', 'guardians-holiday', 'quantumania', 'guardians-3', 'secret-invasion', 'i-am-groot-2', 'loki-2', 'the-marvels', 'what-if-2', 'agatha', 'what-if-3', 'friendly-spider-man-1', 'brave-new-world', 'thunderbolts', 'ironheart', 'fantastic-four-first-steps', 'eyes-of-wakanda', 'marvel-zombies', 'wonder-man', 'brand-new-day', 'visionquest', 'friendly-spider-man-2', 'avengers-doomsday', 'echo')
+            AND (SELECT COUNT(*) FROM progress h
+                  WHERE h.user_id = p.user_id AND h.content_id = 'hawkeye' AND h.episode BETWEEN 1 AND 6) < 6`,
+    ],
+  },
 ];
 
 const CREATE_VERSION_TABLE =

@@ -1,4 +1,3 @@
-import Image from "next/image";
 import {
   CalendarClock,
   Check,
@@ -26,7 +25,8 @@ import { dateLabel, unskipBlockedText } from "@/components/nexus/helpers";
 import type { ContentItem } from "@/lib/content";
 import { formatRuntimeOf } from "@/lib/engine/format";
 import type { ViewingIndex } from "@/lib/engine/state";
-import { posterUrl } from "@/lib/media";
+import { PosterImage } from "@/components/nexus/poster-image";
+import { isMissionFinale } from "@/lib/missions";
 import { DEFAULT_TINT, POSTER_TINTS } from "@/lib/poster-tints";
 import { useHydrated } from "@/lib/use-hydrated";
 import { usePointerTilt } from "@/lib/use-motion";
@@ -192,12 +192,16 @@ function CardCorner({ props, model }: { props: ArchiveItemProps; model: Model })
   const open = model.state.kind !== "locked" && model.state.kind !== "scheduled";
   return (
     <div className="card-corner">
-      <span
-        className={`type-badge ${item.required ? "required" : "optional"}`}
-        title={item.required ? "Required for Doomsday readiness" : "Optional: safe to skip, and not counted toward Doomsday readiness"}
-      >
-        {item.required ? "Required" : "Optional"}
-      </span>
+      {isMissionFinale(item) ? (
+        <span className="type-badge finale" title="The mission finale: it opens once Doomsday readiness is complete">Finale</span>
+      ) : (
+        <span
+          className={`type-badge ${item.required ? "required" : "optional"}`}
+          title={item.required ? "Required for Doomsday readiness" : "Optional: safe to skip, and not counted toward Doomsday readiness"}
+        >
+          {item.required ? "Required" : "Optional"}
+        </span>
+      )}
       {item.recommendation && (
         <span className="goated-badge" title="Dev pick">
           <Star size={12} fill="currentColor" aria-hidden="true" /><span className="goated-text">Dev pick</span>
@@ -228,7 +232,7 @@ export function TimelineCard(props: ArchiveItemProps) {
   return (
     <article id={`timeline-item-${item.id}`} className={itemClass("timeline-card", item, state)} style={tintOf(item)}>
       <button ref={tiltRef} type="button" className="card-visual" onClick={onOpen} aria-label={`Open ${item.title} details`}>
-        <Image src={posterUrl(item)} alt={`${item.title} poster`} fill sizes="96px" />
+        <PosterImage item={item} alt={`${item.title} poster`} sizes="96px" />
         <div className="card-scrim" />
         <div className="card-sheen" aria-hidden="true" />
         {(state.kind === "locked" || state.kind === "scheduled") && (
@@ -303,7 +307,7 @@ export function TimelinePoster(props: ArchiveItemProps) {
   return (
     <article id={`timeline-item-${item.id}`} className={itemClass("timeline-poster", item, state)} style={tintOf(item)} data-saving={props.saving || undefined}>
       <button type="button" className="poster-tile" onClick={onOpen} aria-label={`Open ${item.title} details (${model.label})`}>
-        <Image src={posterUrl(item)} alt="" fill sizes="(max-width: 580px) 31vw, 150px" />
+        <PosterImage item={item} sizes="(max-width: 580px) 31vw, 150px" />
         <span className="poster-number" aria-hidden="true">{model.number}</span>
         {!item.required && <span className="poster-optional" aria-hidden="true">Optional</span>}
         <span className={`poster-status ${state.kind}`} aria-hidden="true">

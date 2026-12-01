@@ -157,9 +157,12 @@ describe("random action sequences", () => {
       let state: ViewingState = seed % 3 === 0 ? fullAccount() : EMPTY_STATE;
       expectValid(state, `seed ${seed} start`);
       for (let step = 0; step < 450; step += 1) {
-        // From a full account, first try the one series whose episode list is unpublished.
+        // From a full account, first try the one series whose episode list is unpublished, then the
+        // finale, which is not released on NOW (3.1). Both are refused, so the account stays full.
         const action: Action =
-          seed % 3 === 0 && step === 0 ? { type: "watch", contentId: "friendly-spider-man-2", episode: 1 } : drawAction(rnd, state, true);
+          seed % 3 === 0 && step === 0 ? { type: "watch", contentId: "friendly-spider-man-2", episode: 1 }
+            : seed % 3 === 0 && step === 1 ? { type: "watch", contentId: "avengers-doomsday", episode: -1 }
+              : drawAction(rnd, state, true);
         const label = `seed ${seed} step ${step} ${JSON.stringify(action).slice(0, 120)}`;
         const frozen = JSON.stringify(state);
 
@@ -182,7 +185,8 @@ describe("random action sequences", () => {
     // The sequences really exercise both outcomes and most refusal kinds.
     expect(succeeded).toBeGreaterThan(2000);
     expect(refused).toBeGreaterThan(300);
-    expect([...kinds].sort()).toEqual(["episode-order", "has-dependents", "locked", "pending", "unknown-episode", "unknown-title"]);
+    // "unreleased" since 3.1: the finale, Avengers: Doomsday, comes out after NOW (tried at step 1).
+    expect([...kinds].sort()).toEqual(["episode-order", "has-dependents", "locked", "pending", "unknown-episode", "unknown-title", "unreleased"]);
   }, WALK_TIMEOUT_MS);
 
   it("merging any two reachable states gives a valid state, and merging again changes nothing", () => {
@@ -295,9 +299,10 @@ describe("agreement with the pre-1.3 server, one step at a time", () => {
    * (Fix 7, a bogus episode number, and the unpublished series are left out of the draw: the old
    * code accepted both, and they have their own tests.)
    */
+  const street = new Set(UNIVERSE_CONTENT.street.map((item) => item.id));
+  const titleOf = (key: string) => key.slice(0, key.lastIndexOf(":"));
+
   it("gives the same result except for the listed fixes", () => {
-    const street = new Set(UNIVERSE_CONTENT.street.map((item) => item.id));
-    const titleOf = (key: string) => key.slice(0, key.lastIndexOf(":"));
     let compared = 0;
     let fixesSeen = { moonKnightKept: 0, streetOrphansRemoved: 0 };
 
@@ -340,8 +345,36 @@ describe("agreement with the pre-1.3 server, one step at a time", () => {
     }
 
     expect(compared).toBeGreaterThan(3000);
-    // The sequences did run into the fixed bugs, so the allowances above were really used.
+    // The sequences did run into fix 1, so that allowance was really used. Fixes 2 and 6 have
+    // their own fixed cases below: since Hawkeye moved into the MCU (2026-12-01) Echo sits behind
+    // some 35 titles, and the random walks no longer reach a Street orphan.
     expect(fixesSeen.moonKnightKept).toBeGreaterThan(0);
-    expect(fixesSeen.streetOrphansRemoved).toBeGreaterThan(0);
   }, WALK_TIMEOUT_MS);
+
+  /** The rows only the old replica keeps after `action`; the new code must remove exactly those, and nothing more. */
+  function onlyOldKeeps(state: ViewingState, action: Extract<Action, { type: "unwatch" }>) {
+    const outcome = applyAction(state, action, NOW);
+    const legacy = legacyUpdate(keysOf(state), action.contentId, action.episode, false);
+    if (!outcome.ok || legacy === null) throw new Error("both must accept the un-watch");
+    const now = new Set(keysOf(outcome.state));
+    expect([...now].filter((key) => !legacy.has(key) && titleOf(key) !== "moon-knight")).toEqual([]); // fix 1 aside
+    return [...legacy].filter((key) => !now.has(key));
+  }
+
+  it("fix 6: un-watching an MCU title before Hawkeye also clears Echo, which the old code left behind", () => {
+    const orphans = onlyOldKeeps(fullAccount(), { type: "unwatch", contentId: "far-from-home", episode: -1 });
+    expect(new Set(orphans.map(titleOf))).toEqual(new Set(["echo"]));
+    expect(orphans.every((key) => street.has(titleOf(key)) && dependents("far-from-home").includes(titleOf(key)))).toBe(true);
+  });
+
+  it("fix 2: un-watching a Street season also clears a partly watched season after it", () => {
+    const daredevil = [
+      ...unitEpisodes(CONTENT_BY_ID.get("defenders-daredevil-1")!).map((episode) => ({ contentId: "defenders-daredevil-1", episode })),
+      { contentId: "defenders-daredevil-2", episode: 1 },
+      { contentId: "defenders-daredevil-2", episode: 2 },
+    ];
+    const state: ViewingState = { rows: daredevil.map((row) => ({ ...row, watchedAt: "2026-01-01T00:00:00.000Z", backfilled: false })), skips: [] };
+    const orphans = onlyOldKeeps(state, { type: "unwatch", contentId: "defenders-daredevil-1", episode: 13 });
+    expect(orphans.sort()).toEqual(["defenders-daredevil-2:1", "defenders-daredevil-2:2"]);
+  });
 });

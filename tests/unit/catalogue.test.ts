@@ -16,16 +16,20 @@ import {
   type Universe,
 } from "@/lib/content";
 import { directPrerequisites } from "@/lib/engine/graph";
-import { backdropUrl, posterUrl } from "@/lib/media";
+import { formatRuntimeOf } from "@/lib/engine/format";
+import { ART_PENDING, backdropUrl, posterUrl } from "@/lib/media";
 
 const PUBLIC_DIR = path.join(process.cwd(), "public");
 
 /**
  * Titles that are allowed to ship without bundled art. Add an id here only when the
- * art genuinely does not exist yet (Avengers: Doomsday gets generated placeholder
- * art in package 3.1; until then it is not in the catalogue at all).
+ * art genuinely does not exist yet. Avengers: Doomsday (3.1) is drawn with a generated
+ * placeholder (`PosterImage`), which uses `ART_PENDING` in src/lib/media.ts.
  */
-const PLACEHOLDER_ART_ALLOW_LIST: ReadonlySet<string> = new Set<string>();
+const PLACEHOLDER_ART_ALLOW_LIST: ReadonlySet<string> = new Set<string>(["avengers-doomsday"]);
+
+/** Movies whose runtime is not announced yet: stored as 0 and shown as "TBD" (3.1). */
+const RUNTIME_TBD: ReadonlySet<string> = new Set<string>(["avengers-doomsday"]);
 
 /**
  * A literal copy of the Street-Level prerequisites from before package 1.2 (the private
@@ -53,8 +57,7 @@ const STREET_DIRECT_PREREQUISITES: Record<string, string[]> = {
   "defenders-daredevil-3": ["defenders-daredevil-2", "defenders-the-defenders"],
   "defenders-punisher-2": ["defenders-punisher-1"],
   "defenders-jessica-jones-3": ["defenders-jessica-jones-2", "defenders-the-defenders"],
-  hawkeye: ["endgame"],
-  echo: ["hawkeye"],
+  echo: ["hawkeye"], // Hawkeye itself is an MCU title since 2026-12-01, so it follows the release chain
   "born-again-1": ["defenders-daredevil-3"],
   "born-again-2": ["born-again-1"],
   "punisher-one-last-kill": ["defenders-punisher-2"],
@@ -212,8 +215,16 @@ describe("series", () => {
 
 describe("movies and specials", () => {
   it("have a positive runtime", () => {
-    const unknown = CONTENT.filter((item) => item.kind !== "series" && !(item.runtimeSec > 0)).map((item) => item.id);
+    const unknown = CONTENT.filter((item) => item.kind !== "series" && !(item.runtimeSec > 0) && !RUNTIME_TBD.has(item.id)).map((item) => item.id);
     expect(unknown).toEqual([]);
+  });
+
+  it("a movie with an unknown runtime stores 0 and shows TBD", () => {
+    for (const id of RUNTIME_TBD) {
+      const item = CONTENT_BY_ID.get(id)!;
+      expect(item.runtimeSec, id).toBe(0);
+      expect(formatRuntimeOf(item.runtimeSec)).toBe("TBD");
+    }
   });
 });
 
@@ -229,6 +240,10 @@ describe("bundled art", () => {
   it("every title has a backdrop in public/backdrops", () => {
     const missing = CONTENT.filter(needsArt).filter((item) => !exists(backdropUrl(item))).map((item) => item.id);
     expect(missing).toEqual([]);
+  });
+
+  it("the placeholder allow-list is exactly the titles drawn with a placeholder", () => {
+    expect([...PLACEHOLDER_ART_ALLOW_LIST].sort()).toEqual([...ART_PENDING].sort());
   });
 
   it("the placeholder allow-list only names real catalogue ids", () => {

@@ -22,8 +22,8 @@ import {
 } from "@/lib/content";
 
 // `isUnlocked` also compares release dates with the clock. Pin it so the snapshots
-// cannot change when a new title's release date passes. Nothing in the catalogue is
-// unreleased on this date.
+// cannot change when a new title's release date passes. One title is unreleased on this
+// date: the mission finale, Avengers: Doomsday (2026-12-18), added in package 3.1.
 const PINNED_NOW = new Date("2026-11-15T12:00:00Z");
 
 beforeAll(() => {
@@ -66,10 +66,18 @@ function lockReport(watched: Set<string>) {
   }).join("\n");
 }
 
+// Moving Hawkeye from the Street-Level saga into the MCU and making it required (owner, 2026-12-01) is
+// another: its line moved to its MCU place in each report, it follows the release chain, and every later
+// required MCU title (and Echo) gained it in its chain.
+//
+// Package 3.1 is a deliberate rules change: it adds a 93rd title, the finale Avengers: Doomsday,
+// which requires every required MCU title (the release chain) and Deadpool & Wolverine. Its line
+// was added to each snapshot below, and Iron Man, X-Men (2000) and Endgame each gained it as a
+// dependent. No other line changed.
 describe("catalogue size", () => {
-  it("covers all 92 titles, so every snapshot below is complete", () => {
-    expect(CONTENT).toHaveLength(92);
-    expect(MCU_CONTENT.length + XMEN_CONTENT.length + STREET_CONTENT.length).toBe(92);
+  it("covers all 93 titles, so every snapshot below is complete", () => {
+    expect(CONTENT).toHaveLength(93);
+    expect(MCU_CONTENT.length + XMEN_CONTENT.length + STREET_CONTENT.length).toBe(93);
   });
 });
 
@@ -95,15 +103,15 @@ describe("spot values quoted in NEXT_LEVEL_PLAN.md section 4.4", () => {
       "moon-knight": prerequisiteCount("moon-knight"),
     }).toEqual({
       endgame: 21,
-      "multiverse-of-madness": 30,
-      hawkeye: 22,
-      echo: 23,
+      "multiverse-of-madness": 31, // 30, 22 and 23 until Hawkeye moved into the MCU (2026-12-01)
+      hawkeye: 28,
+      echo: 29,
       deadpool: 1,
       "deadpool-2": 2,
       logan: 8,
       "deadpool-wolverine": 10,
       "born-again-1": 7,
-      visionquest: 43, // 44 until Secret Invasion became optional (2026-12-01)
+      visionquest: 44, // 44, then 43 after Secret Invasion became optional, 44 again with Hawkeye (all 2026-12-01)
       "moon-knight": 0,
     });
   });
@@ -113,7 +121,7 @@ describe("spot values quoted in NEXT_LEVEL_PLAN.md section 4.4", () => {
       "iron-man": dependentCount("iron-man"),
       "xmen-2000": dependentCount("xmen-2000"),
       endgame: dependentCount("endgame"),
-    }).toEqual({ "iron-man": 60, "xmen-2000": 41, endgame: 39 });
+    }).toEqual({ "iron-man": 61, "xmen-2000": 42, endgame: 40 }); // 60, 41 and 39 before the finale (3.1)
   });
 
   it("no optional title has dependents", () => {
@@ -123,7 +131,7 @@ describe("spot values quoted in NEXT_LEVEL_PLAN.md section 4.4", () => {
 });
 
 describe("getPrerequisiteChain (ordered; the title itself is last)", () => {
-  it("returns the same ordered chain for all 92 titles", () => {
+  it("returns the same ordered chain for all 93 titles", () => {
     const report = CONTENT.map(
       (item) => `${item.id}: ${getPrerequisiteChain(item).map((step) => step.id).join(" > ")}`,
     ).join("\n");
@@ -158,36 +166,38 @@ describe("getPrerequisiteChain (ordered; the title itself is last)", () => {
       what-if-1: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > what-if-1
       shang-chi: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi
       eternals: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > eternals
-      no-way-home: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home
+      hawkeye: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye
+      no-way-home: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home
       moon-knight: moon-knight
-      multiverse-of-madness: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness
-      ms-marvel: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel
-      love-and-thunder: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder
-      i-am-groot-1: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > i-am-groot-1
-      she-hulk: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > she-hulk
-      werewolf-by-night: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > werewolf-by-night
-      wakanda-forever: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever
-      guardians-holiday: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > guardians-holiday
-      quantumania: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania
-      guardians-3: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3
-      secret-invasion: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > secret-invasion
-      i-am-groot-2: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > i-am-groot-2
-      loki-2: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2
-      the-marvels: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels
-      what-if-2: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > what-if-2
-      agatha: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha
-      what-if-3: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > what-if-3
-      friendly-spider-man-1: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > friendly-spider-man-1
-      brave-new-world: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world
-      thunderbolts: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts
-      ironheart: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > ironheart
-      fantastic-four-first-steps: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps
-      eyes-of-wakanda: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps > eyes-of-wakanda
-      marvel-zombies: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps > marvel-zombies
-      wonder-man: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps > wonder-man
-      brand-new-day: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps > brand-new-day
-      visionquest: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps > brand-new-day > visionquest
-      friendly-spider-man-2: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps > brand-new-day > visionquest > friendly-spider-man-2
+      multiverse-of-madness: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness
+      ms-marvel: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel
+      love-and-thunder: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder
+      i-am-groot-1: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > i-am-groot-1
+      she-hulk: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > she-hulk
+      werewolf-by-night: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > werewolf-by-night
+      wakanda-forever: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever
+      guardians-holiday: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > guardians-holiday
+      quantumania: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania
+      guardians-3: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3
+      secret-invasion: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > secret-invasion
+      i-am-groot-2: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > i-am-groot-2
+      loki-2: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2
+      the-marvels: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels
+      what-if-2: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > what-if-2
+      agatha: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha
+      what-if-3: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > what-if-3
+      friendly-spider-man-1: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > friendly-spider-man-1
+      brave-new-world: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world
+      thunderbolts: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts
+      ironheart: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > ironheart
+      fantastic-four-first-steps: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps
+      eyes-of-wakanda: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps > eyes-of-wakanda
+      marvel-zombies: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps > marvel-zombies
+      wonder-man: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps > wonder-man
+      brand-new-day: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps > brand-new-day
+      visionquest: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps > brand-new-day > visionquest
+      friendly-spider-man-2: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps > brand-new-day > visionquest > friendly-spider-man-2
+      avengers-doomsday: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > no-way-home > xmen-2000 > multiverse-of-madness > ms-marvel > love-and-thunder > wakanda-forever > quantumania > guardians-3 > loki-2 > the-marvels > agatha > brave-new-world > thunderbolts > fantastic-four-first-steps > brand-new-day > visionquest > x2 > last-stand > origins-wolverine > first-class > the-wolverine > days-future-past > deadpool > logan > deadpool-2 > deadpool-wolverine > avengers-doomsday
       xmen-2000: xmen-2000
       x2: xmen-2000 > x2
       last-stand: xmen-2000 > x2 > last-stand
@@ -215,8 +225,7 @@ describe("getPrerequisiteChain (ordered; the title itself is last)", () => {
       defenders-daredevil-3: defenders-daredevil-1 > defenders-daredevil-2 > defenders-jessica-jones-1 > defenders-luke-cage-1 > defenders-iron-fist-1 > defenders-the-defenders > defenders-daredevil-3
       defenders-punisher-2: defenders-daredevil-1 > defenders-daredevil-2 > defenders-punisher-1 > defenders-punisher-2
       defenders-jessica-jones-3: defenders-jessica-jones-1 > defenders-daredevil-1 > defenders-daredevil-2 > defenders-luke-cage-1 > defenders-iron-fist-1 > defenders-the-defenders > defenders-jessica-jones-2 > defenders-jessica-jones-3
-      hawkeye: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > hawkeye
-      echo: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > hawkeye > echo
+      echo: iron-man > incredible-hulk > iron-man-2 > thor > captain-america-first-avenger > avengers > iron-man-3 > thor-dark-world > winter-soldier > guardians-1 > age-of-ultron > ant-man > civil-war > doctor-strange > guardians-2 > spider-man-homecoming > thor-ragnarok > black-panther > infinity-war > ant-man-wasp > captain-marvel > endgame > far-from-home > wandavision > falcon-winter-soldier > loki-1 > black-widow > shang-chi > hawkeye > echo
       born-again-1: defenders-daredevil-1 > defenders-daredevil-2 > defenders-jessica-jones-1 > defenders-luke-cage-1 > defenders-iron-fist-1 > defenders-the-defenders > defenders-daredevil-3 > born-again-1
       born-again-2: defenders-daredevil-1 > defenders-daredevil-2 > defenders-jessica-jones-1 > defenders-luke-cage-1 > defenders-iron-fist-1 > defenders-the-defenders > defenders-daredevil-3 > born-again-1 > born-again-2
       punisher-one-last-kill: defenders-daredevil-1 > defenders-daredevil-2 > defenders-punisher-1 > defenders-punisher-2 > punisher-one-last-kill"
@@ -257,6 +266,7 @@ describe("locks for fixed watched states", () => {
       what-if-1                      locked    missing=iron-man
       shang-chi                      locked    missing=iron-man
       eternals                       locked    missing=iron-man
+      hawkeye                        locked    missing=iron-man
       no-way-home                    locked    missing=iron-man
       moon-knight                    unlocked  missing=none
       multiverse-of-madness          locked    missing=iron-man
@@ -287,6 +297,7 @@ describe("locks for fixed watched states", () => {
       brand-new-day                  locked    missing=iron-man
       visionquest                    locked    missing=iron-man
       friendly-spider-man-2          locked    missing=iron-man
+      avengers-doomsday              locked    missing=iron-man
       xmen-2000                      unlocked  missing=none
       x2                             locked    missing=xmen-2000
       last-stand                     locked    missing=xmen-2000
@@ -314,7 +325,6 @@ describe("locks for fixed watched states", () => {
       defenders-daredevil-3          locked    missing=defenders-daredevil-1
       defenders-punisher-2           locked    missing=defenders-daredevil-1
       defenders-jessica-jones-3      locked    missing=defenders-jessica-jones-1
-      hawkeye                        locked    missing=iron-man
       echo                           locked    missing=iron-man
       born-again-1                   locked    missing=defenders-daredevil-1
       born-again-2                   locked    missing=defenders-daredevil-1
@@ -363,6 +373,7 @@ describe("locks for fixed watched states", () => {
       what-if-1                      locked    missing=iron-man-3
       shang-chi                      locked    missing=iron-man-3
       eternals                       locked    missing=iron-man-3
+      hawkeye                        locked    missing=iron-man-3
       no-way-home                    locked    missing=iron-man-3
       moon-knight                    unlocked  missing=none
       multiverse-of-madness          locked    missing=iron-man-3
@@ -393,6 +404,7 @@ describe("locks for fixed watched states", () => {
       brand-new-day                  locked    missing=iron-man-3
       visionquest                    locked    missing=iron-man-3
       friendly-spider-man-2          locked    missing=iron-man-3
+      avengers-doomsday              locked    missing=iron-man-3
       xmen-2000                      unlocked  missing=none
       x2                             locked    missing=xmen-2000
       last-stand                     locked    missing=xmen-2000
@@ -420,7 +432,6 @@ describe("locks for fixed watched states", () => {
       defenders-daredevil-3          locked    missing=defenders-daredevil-1
       defenders-punisher-2           locked    missing=defenders-daredevil-1
       defenders-jessica-jones-3      locked    missing=defenders-jessica-jones-1
-      hawkeye                        locked    missing=iron-man-3
       echo                           locked    missing=iron-man-3
       born-again-1                   locked    missing=defenders-daredevil-1
       born-again-2                   locked    missing=defenders-daredevil-1
@@ -460,6 +471,7 @@ describe("locks for fixed watched states", () => {
       what-if-1                      locked    missing=far-from-home
       shang-chi                      locked    missing=far-from-home
       eternals                       locked    missing=far-from-home
+      hawkeye                        locked    missing=far-from-home
       no-way-home                    locked    missing=far-from-home
       moon-knight                    unlocked  missing=none
       multiverse-of-madness          locked    missing=far-from-home
@@ -490,6 +502,7 @@ describe("locks for fixed watched states", () => {
       brand-new-day                  locked    missing=far-from-home
       visionquest                    locked    missing=far-from-home
       friendly-spider-man-2          locked    missing=far-from-home
+      avengers-doomsday              locked    missing=far-from-home
       xmen-2000                      unlocked  missing=none
       x2                             locked    missing=xmen-2000
       last-stand                     locked    missing=xmen-2000
@@ -517,8 +530,7 @@ describe("locks for fixed watched states", () => {
       defenders-daredevil-3          locked    missing=defenders-daredevil-1
       defenders-punisher-2           locked    missing=defenders-daredevil-1
       defenders-jessica-jones-3      locked    missing=defenders-jessica-jones-1
-      hawkeye                        unlocked  missing=none
-      echo                           locked    missing=hawkeye
+      echo                           locked    missing=far-from-home
       born-again-1                   locked    missing=defenders-daredevil-1
       born-again-2                   locked    missing=defenders-daredevil-1
       punisher-one-last-kill         locked    missing=defenders-daredevil-1"
@@ -557,6 +569,7 @@ describe("locks for fixed watched states", () => {
       what-if-1                      locked    missing=iron-man
       shang-chi                      locked    missing=iron-man
       eternals                       locked    missing=iron-man
+      hawkeye                        locked    missing=iron-man
       no-way-home                    locked    missing=iron-man
       moon-knight                    unlocked  missing=none
       multiverse-of-madness          locked    missing=iron-man
@@ -587,6 +600,7 @@ describe("locks for fixed watched states", () => {
       brand-new-day                  locked    missing=iron-man
       visionquest                    locked    missing=iron-man
       friendly-spider-man-2          locked    missing=iron-man
+      avengers-doomsday              locked    missing=iron-man
       xmen-2000                      unlocked  missing=none
       x2                             unlocked  missing=none
       last-stand                     locked    missing=x2
@@ -614,7 +628,6 @@ describe("locks for fixed watched states", () => {
       defenders-daredevil-3          locked    missing=defenders-daredevil-1
       defenders-punisher-2           locked    missing=defenders-daredevil-1
       defenders-jessica-jones-3      locked    missing=defenders-jessica-jones-1
-      hawkeye                        locked    missing=iron-man
       echo                           locked    missing=iron-man
       born-again-1                   locked    missing=defenders-daredevil-1
       born-again-2                   locked    missing=defenders-daredevil-1
@@ -654,6 +667,7 @@ describe("locks for fixed watched states", () => {
       what-if-1                      locked    missing=iron-man
       shang-chi                      locked    missing=iron-man
       eternals                       locked    missing=iron-man
+      hawkeye                        locked    missing=iron-man
       no-way-home                    locked    missing=iron-man
       moon-knight                    unlocked  missing=none
       multiverse-of-madness          locked    missing=iron-man
@@ -684,6 +698,7 @@ describe("locks for fixed watched states", () => {
       brand-new-day                  locked    missing=iron-man
       visionquest                    locked    missing=iron-man
       friendly-spider-man-2          locked    missing=iron-man
+      avengers-doomsday              locked    missing=iron-man
       xmen-2000                      unlocked  missing=none
       x2                             locked    missing=xmen-2000
       last-stand                     locked    missing=xmen-2000
@@ -711,7 +726,6 @@ describe("locks for fixed watched states", () => {
       defenders-daredevil-3          locked    missing=defenders-daredevil-2
       defenders-punisher-2           locked    missing=defenders-daredevil-2
       defenders-jessica-jones-3      locked    missing=defenders-jessica-jones-1
-      hawkeye                        locked    missing=iron-man
       echo                           locked    missing=iron-man
       born-again-1                   locked    missing=defenders-daredevil-2
       born-again-2                   locked    missing=defenders-daredevil-2

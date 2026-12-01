@@ -1,14 +1,14 @@
 "use client";
 
-import Image from "next/image";
 import { ArrowRight, CalendarClock, ChevronRight, ExternalLink, Info, LockKeyhole, Play } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { dateLabel, nextEpisodeOf, visibleLock } from "@/components/nexus/helpers";
 import type { ContentItem, Universe } from "@/lib/content";
 import { formatRuntimeOf } from "@/lib/engine/format";
+import { ACTIVE_MISSION, isMissionFinale } from "@/lib/missions";
 import { watchedUnitCount, type ViewingIndex } from "@/lib/engine/state";
-import { backdropUrl, posterUrl } from "@/lib/media";
+import { PosterImage } from "@/components/nexus/poster-image";
 
 export const UNIVERSE_LABEL: Record<Universe, string> = { mcu: "MCU", xmen: "X-Men", street: "Street-Level" };
 
@@ -24,6 +24,9 @@ type Chip =
  * The primary action marks the title, or the next episode of a series, straight from here. If
  * the title is locked by a prerequisite (usually one in another universe), it goes to that title
  * instead; if it is not released yet, it says when it will be.
+ *
+ * The mission finale (3.1) gets its own eyebrow, and its action reads "Mark Avengers: Doomsday
+ * watched" (package 3.5 makes it open Wrapped).
  */
 export function UpNextHero({
   universe,
@@ -32,6 +35,7 @@ export function UpNextHero({
   viewing,
   now,
   doomsdayComplete,
+  finaleWatched,
   nextByUniverse,
   inProgressSeries,
   watchUrl,
@@ -49,6 +53,8 @@ export function UpNextHero({
   viewing: ViewingIndex;
   now: number;
   doomsdayComplete: boolean;
+  /** The mission finale is watched: the road is complete. */
+  finaleWatched: boolean;
   nextByUniverse: Partial<Record<Universe, ContentItem>>;
   inProgressSeries: ContentItem[];
   watchUrl: string | undefined;
@@ -68,10 +74,12 @@ export function UpNextHero({
   const lock = next ? visibleLock(next, viewing, now) : null;
   const episode = next && !lock && next.kind === "series" ? nextEpisodeOf(next, viewing) : undefined;
   const backdropItem = next ?? items.at(-1)!;
+  const finale = next ? isMissionFinale(next) : false;
 
   const chips: Chip[] = [
     ...(["mcu", "xmen", "street"] as const)
-      .filter((other) => other !== universe && nextByUniverse[other])
+      // Not a title the billboard already shows (the finale, on a mission tab whose own list is done).
+      .filter((other) => other !== universe && nextByUniverse[other] && nextByUniverse[other]!.id !== next?.id)
       .map((other) => {
         const item = nextByUniverse[other]!;
         return { kind: "next" as const, universe: other, item, locked: visibleLock(item, viewing, now) !== null };
@@ -85,14 +93,14 @@ export function UpNextHero({
   return (
     <section className="up-next" aria-labelledby="up-next-title">
       <div className="up-next-backdrop" aria-hidden="true">
-        <Image src={backdropUrl(backdropItem)} alt="" fill priority sizes="100vw" />
+        <PosterImage item={backdropItem} variant="backdrop" priority sizes="100vw" />
         <div />
       </div>
       <div className="up-next-inner">
         <div className="up-next-copy">
           {next ? (
             <>
-              <p className="eyebrow"><span className="pulse-dot" /> UP NEXT · {label} · {position} of {required.length}</p>
+              <p className="eyebrow"><span className="pulse-dot" /> {finale ? "THE FINALE" : `UP NEXT · ${label} · ${position} of ${required.length}`}</p>
               <h2 id="up-next-title">{next.title}</h2>
               <p className="up-next-meta">
                 <span>{dateLabel(next.releaseDate)}</span><i />
@@ -113,7 +121,7 @@ export function UpNextHero({
                   </button>
                 ) : (
                   <button type="button" className="primary-action up-next-primary" data-saving={saving || undefined} onClick={() => onMark(next, -1)} aria-label={`Mark ${next.title} watched`}>
-                    <Play size={16} /> Mark watched
+                    <Play size={16} /> {finale ? `Mark ${next.title} watched` : "Mark watched"}
                   </button>
                 )}
                 <button type="button" className="secondary-action up-next-details" onClick={() => onOpen(next)} aria-label={`Details: ${next.title}`}>
@@ -129,11 +137,15 @@ export function UpNextHero({
           ) : (
             <>
               <p className="eyebrow"><span className="pulse-dot" /> {label} · ALL {required.length} REQUIRED WATCHED</p>
-              <h2 id="up-next-title">{doomsdayComplete ? "Ready for Avengers: Doomsday" : `${label} archive complete`}</h2>
+              <h2 id="up-next-title">
+                {finaleWatched ? `${ACTIVE_MISSION.title} watched` : doomsdayComplete ? `Ready for ${ACTIVE_MISSION.title}` : `${label} archive complete`}
+              </h2>
               <p className="up-next-summary">
-                {doomsdayComplete
-                  ? "Every required title is watched. The timeline is yours."
-                  : "Every required title here is watched. Continue in another archive to finish Doomsday readiness."}
+                {finaleWatched
+                  ? "Every required title, then the finale. The road is complete."
+                  : doomsdayComplete
+                    ? "Every required title is watched. The timeline is yours."
+                    : `Every required title here is watched. Continue in another archive to finish ${ACTIVE_MISSION.shortTitle} readiness.`}
               </p>
             </>
           )}
@@ -143,7 +155,7 @@ export function UpNextHero({
                 <li key={`${chip.kind}-${chip.item.id}`}>
                   <button type="button" onClick={() => onOpenItem(chip.item)}>
                     <span className="up-next-chip-poster">
-                      <Image src={posterUrl(chip.item)} alt="" fill sizes="28px" />
+                      <PosterImage item={chip.item} sizes="28px" />
                       {chip.kind === "next" && chip.locked && <span className="up-next-chip-lock" aria-hidden="true"><LockKeyhole size={11} /></span>}
                     </span>
                     <span className="up-next-chip-copy">

@@ -105,7 +105,8 @@ src/components/nexus/  (marvel-nexus.tsx was split into this folder in 2.4 step 
 src/styles/          tokens.css base.css topbar.css carousel.css hero.css dashboard.css archive.css overlays.css drawer.css
                      toasts.css palette.css footer.css loading.css auth.css responsive.css lore.css   (split of globals.css, 2.4; imported in this order)
                      page-top.css   (2.6: billboard, status strip, account menu)
-                     archive-views.css   (2.7: toolbar, filter sheet, phase headings, cards, compact rows, posters; imported last)
+                     archive-views.css   (2.7: toolbar, filter sheet, phase headings, cards, compact rows, posters)
+                     missions.css   (3.1: poster placeholder, finale badge, the clock after the countdown; imported last)
 tests/unit  tests/api  tests/e2e
 scripts/             catalogue-check.mjs  sync-tmdb.mjs  (existing: reset-users.mjs, extract-poster-tints.mjs)
 ```
@@ -120,8 +121,9 @@ scripts/             catalogue-check.mjs  sync-tmdb.mjs  (existing: reset-users.
 | 2 | 1.3 | `ALTER TABLE progress ADD COLUMN backfilled INTEGER NOT NULL DEFAULT 0`; `CREATE TABLE skips (user_id TEXT NOT NULL, content_id TEXT NOT NULL, reason TEXT NOT NULL DEFAULT 'manual', skipped_at TEXT NOT NULL, PRIMARY KEY (user_id, content_id))` |
 | 3 | 1.4 | `CREATE TABLE rate_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at INTEGER NOT NULL)` |
 | 4 | 1.5 | `ALTER TABLE users ADD COLUMN recovery_hash TEXT`; `ALTER TABLE users ADD COLUMN prefs TEXT NOT NULL DEFAULT '{}'` |
-| 5 | 5.2 | `CREATE TABLE title_notes (user_id TEXT NOT NULL, content_id TEXT NOT NULL, rating INTEGER, note TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, content_id))` |
-| 6 | 4.4 | `CREATE TABLE push_subscriptions (endpoint TEXT PRIMARY KEY, user_id TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL)` |
+| 5 | (owner, 2026-12-01) | Data only: a skip on `hawkeye` for every account already past it (see the record, "Migration 5"). |
+| 5 → next free | 5.2 | `CREATE TABLE title_notes (user_id TEXT NOT NULL, content_id TEXT NOT NULL, rating INTEGER, note TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, content_id))` |
+| 6 → next free | 4.4 | `CREATE TABLE push_subscriptions (endpoint TEXT PRIMARY KEY, user_id TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL)` |
 
 Do not rely on `ON DELETE CASCADE` (SQLite only enforces it when foreign keys are switched on per connection). Account deletion and `scripts/reset-users.mjs` delete from every table explicitly; update the script whenever a table is added.
 
@@ -201,7 +203,7 @@ Semantics:
 - **watchAll / bulk**: `bulk` applies all its skips first (order irrelevant), then sorts its watch ids in graph order (release date breaks ties) and applies watch-all-units one title at a time against the accumulating state. If any title is not allowed at its turn the whole action fails, changes nothing, and names both the title and its `missingId`. An id present in both `watch` and `skip` is `invalid`. Units already watched are left exactly as they are; new rows get `backfilled` from the action and all share the action's `now` as `watchedAt` (graph order is the tie-break wherever order matters).
 - **import** (best effort, never all-or-nothing): applies the supplied skips, then the supplied rows one by one in `watchedAt` order (graph order breaks ties) through the normal `watch` rule. Rows that are not allowed are left out and returned in `rejected` with the reason, so clock skew or a later change to the catalogue's rules cannot discard a whole profile. Accepted rows keep their original timestamps and flags. Importing merges with what the account already has and is idempotent (two valid states merged are still valid).
 
-`src/lib/engine/stats.ts`: today's `getStats` moved here and extended. Series flagged `dataPending` contribute 0 units and 0 runtime (their episodes cannot be ticked). For a skipped title, its watched units count as watched and its **unwatched** units are "skipped runtime". Percent = watched runtime ÷ (total runtime − skipped runtime), capped at 99 until every counted title is satisfied, then 100; if the denominator is 0 the result is 100 when everything is satisfied, else 0. "Remaining" time and unit counts exclude skipped units. Returns `skippedTitles` and `skippedRuntime` as well.
+`src/lib/engine/stats.ts`: today's `getStats` moved here and extended. Series flagged `dataPending` contribute 0 units and 0 runtime (their episodes cannot be ticked). For a skipped title, its watched units count as watched and its **unwatched** units stay in "remaining": a skip only unlocks later titles, and the time comes off only when it is watched (owner decision, 2026-12-01; until then skipped units were left out of the totals, the remaining figures and the percentage). Percent = watched runtime ÷ total runtime, capped at 99 until every counted title is fully watched, then 100; `complete` means fully watched, a skip does not count. Returns `skippedTitles`, `skippedUnits` and `skippedRuntime` as well: the part of what remains that is skipped.
 
 `src/lib/engine/format.ts`: `formatDuration(seconds)` → `"124h 14m"`, `"2h 06m"`, `"45m"`; `"TBD"` for unknown. Replaces every `formatRuntime(...).replace(" 00s", "")` call (the data is minute-level; the seconds were always `00`).
 
@@ -278,7 +280,7 @@ Titles in `code` are catalogue ids. "Full account" means every released unit wat
 | Skip | `iron-man-2` skipped, everything else watched → unskip → `has-dependents`, nothing removed. Daredevil S1 complete, S2 skipped, Punisher S1 episode 1 → unwatch(S1, 13) → Punisher row removed, S2's skip kept. Skip and unskip are idempotent. |
 | Bulk | watch [`thor`, `iron-man`, `incredible-hulk`, `iron-man-2`] → applied in graph order. [`endgame`] alone → rejected, names `endgame` and `missingId: "iron-man"`, nothing written. |
 | Bulk | MCU Phases One–Four without `xmen-2000` → rejected at `multiverse-of-madness` naming `xmen-2000`. Same id in both lists → `invalid`. Rows that already exist keep timestamp and flag. Replaying the same bulk adds nothing. |
-| Stats | All required titles skipped → finite, complete. 23 saga films + `wandavision` 1–8, then skip `wandavision` → ratio ≤ 1 and no double counting. Ratio is 1 exactly when complete. A `dataPending` series adds 0 units and is never complete. Remaining time excludes skipped units. |
+| Stats | All required titles skipped → finite, not complete, everything still remaining (all of it skipped). 23 saga films + `wandavision` 1–8, then skip `wandavision` → every number but the skipped share unchanged; watching episode 9 lowers the time left. Ratio is 1 exactly when complete. A `dataPending` series adds 0 units and is never complete. Remaining time includes skipped units (since 2026-12-01). |
 | Properties (random action sequences) | Every title with watched rows has all ancestors satisfied; episodes form a 1..n prefix; input state is never mutated; the returned diff equals the state delta; for skip-free sequences the result equals a replica of today's algorithm except for the listed fixes; merging two valid states gives a valid state. |
 | Unrecognised rows | State containing a row for an id not in the catalogue, and a row for `wandavision` episode 99 → every engine function and `GET /api/progress` succeed, the ids appear in `unrecognised`, and after any other action both rows are still in the database. |
 | Persistence | Rule failure → 409 and nothing written. Thrown database error → 500 with a generic message. Two concurrent writes for one user both end in a valid state. Clearing more than `confirmCleared` allows → `confirm-required`. |
@@ -453,7 +455,7 @@ Titles in `code` are catalogue ids. "Full account" means every released unit wat
 
 #### 2.8 Readability pass
 - Raise every font size under 11 px (rules at 8–10.5 px in `globals.css`: brand small text, flap labels, clock caption, ring caption, viewing-path status, lore tags) to at least 11 px, adjusting spacing so nothing clips.
-- [ ] Acceptance: the screenshot spec's "visible text under 11 px" count is 0 on every screen and size; no horizontal overflow.
+- [x] Acceptance: the screenshot spec's "visible text under 11 px" count is 0 on every screen and size; no horizontal overflow. *(Done 2026-12-01: 0 at 1440, 1366 and 390, no overflow; the spec now checks it at every screenshot, not only at the dashboard. See the 2.8 record.)*
 
 ### M3 — The deadline
 
@@ -462,7 +464,7 @@ Titles in `code` are catalogue ids. "Full account" means every released unit wat
 - Replace the three hard-coded dates/labels: `DOOMSDAY` in `src/components/nexus/nexus-app.tsx` (it was in `marvel-nexus.tsx` before 2.4), the caption in `src/components/nexus/doom-clock.tsx`, the finale beat in `src/components/nexus/lore-experience.tsx`. Replace `getStats([...MCU_CONTENT, ...XMEN_CONTENT], …)` with `missionStats(mission, index)`.
 - Catalogue: add `avengers-doomsday` (movie, MCU, Phase Six, `2026-12-18`, required, runtime unknown). A movie with unknown runtime is still one tickable unit and shows "TBD". Add a `PosterImage` component that falls back to a generated tinted placeholder (title on the brand gradient) when an image is missing, and add the id to the placeholder allow-list in the catalogue test.
 - After the countdown reaches zero the clock shows "DOOMSDAY IS HERE", the pace planner hides, and when the readiness set is satisfied the billboard's action becomes "Mark Avengers: Doomsday watched", which opens Wrapped (3.5).
-- [ ] Acceptance: unit tests with a fake `now` before, on and after release; readiness numbers unchanged from before the package (47 movies + 56 episodes).
+- [x] Acceptance: unit tests with a fake `now` before, on and after release; readiness numbers unchanged from before the package (47 movies + 56 episodes). *(Done 2026-12-01: `tests/unit/missions.test.tsx` checks the lock, the server's answer, the clock and the billboard at 23:59:59.999 UTC on 17 December, at 00:00 UTC on 18 December and on 19 December. Readiness was 47 movies + 50 episodes, unchanged by 3.1 (the 56 predated Secret Invasion becoming optional); it is 47 + 56 again since Hawkeye moved into the MCU the same day. See the 3.1 record.)*
 
 #### 3.2 Tiers and Essential-path triage
 - `src/lib/catalogue/tiers.ts`: `ESSENTIAL_IDS`; each required title is `essential` or `recommended`; non-required titles are `optional`. **Draft list for the owner to edit (D1):** `iron-man`, `captain-america-first-avenger`, `avengers`, `winter-soldier`, `guardians-1`, `age-of-ultron`, `civil-war`, `doctor-strange`, `thor-ragnarok`, `black-panther`, `infinity-war`, `endgame`, `wandavision`, `loki-1`, `no-way-home`, `multiverse-of-madness`, `loki-2`, `agatha`, `thunderbolts`, `fantastic-four-first-steps`, `visionquest`, `xmen-2000`, `x2`, `days-future-past`, `logan`, `deadpool`, `deadpool-2`, `deadpool-wolverine`.
@@ -887,7 +889,7 @@ Each package appends here when it is done: what changed, anything that differs f
 - Layout at 1440 / 1366 / 390: first card top 1,325 / 1,325 / 2,184 px (was 1,379 / 1,379 / 2,242); page height 12,585 / 12,607 / 24,024 px; text under 11 px 26 / 26 / 32 nodes (was 29 / 29 / 35); no horizontal overflow. Compare later runs with these numbers.
 - `marvel-vault.db`, `public/watch-links.csv` and `src/lib/watch-links.ts` untouched.
 
-### M2 — Fast start, fast flow (in progress: 2.1, 2.2 and 2.3 done on 2026-11-24; 2.4 and 2.5 on 2026-11-29; 2.6 on 2026-11-30; 2.7 on 2026-12-01)
+### M2 — Fast start, fast flow (in progress: 2.1, 2.2 and 2.3 done on 2026-11-24; 2.4 and 2.5 on 2026-11-29; 2.6 on 2026-11-30; 2.7 and 2.8 on 2026-12-01)
 
 **2.1 Client progress store: instant ticks, Undo, accurate confirmations** (Opus, 2026-11-24). The unit tests for the queue were written before the store, as §8 asks when this package runs on Opus.
 
@@ -1427,3 +1429,159 @@ Each package appends here when it is done: what changed, anything that differs f
 
   The unit tests also caught a blocked menu item whose name included its reason.
 - `marvel-vault.db` was not used by any run of this package and has not changed since 2026-12-01 00:40:52 (110,592 bytes). `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched. No commit or push.
+
+**2.8 Readability pass** (Sonnet, 2026-12-01).
+
+*What changed.*
+- Every font size under 11 px is now 11 px. That was 29 declarations in 8 style sheets (the plan's "rules in `globals.css`" now live in `src/styles/`): the brand's small line (9 px) and the compact one (8), the clock's unit labels and caption (9 and 8), the sign-in carousel's message (9), the market-word chips and the checkpoint counts' labels (10), the viewing path's heading, notes and status pill (10, 9 and 8), the lore guide's keyboard hint, strip numbers, tags, equation and finale labels (8 to 10), the palette's key hints (10), the phone tab labels (10), the phone counter labels (10), an episode's runtime on phones (10.5) and the operator's role line (9). Only the sizes changed, apart from one fix below; letter-spacing, weights and the layouts around them were left alone because nothing clipped.
+- The "MARVEL" chip on the universe tabs grew past its box at 11 px, so it gets 5 to 6 px of side padding (`.marvel-word`, `.x-word`, `.street-word`).
+- The clock's unit labels still read "DAY HOU MIN SEC": the component cuts each unit to three letters (`doom-clock.tsx`). That was already so and is not part of this package.
+
+*Tests.*
+- `tests/e2e/screens.spec.ts`: the small-text walk is now `findSmallText`, and every screenshot the spec takes (sign-in, dashboard, both drawers, palette, lore guide, account panel, recovery code, confirmations, skipped card, catch-up, account menu, status details, compact, posters and the filter sheet) soft-asserts that the list is empty, naming the offending element. The layout numbers still come from the dashboard at rest.
+- `tests/unit/readability.test.ts` (2 tests): scans every style sheet for a `font-size` or a `font` shorthand under 11 px, in px, rem or em, so a screen nobody photographs is covered too.
+
+**Verification after 2.8, 2026-12-01** (scratch databases only):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 375 passed (373 + 2); `npm run build`: OK.
+- Browser tests against a production build: 120 passed, 6 skipped (the phone-fit tests run in the desktop project only), 7.8 minutes. Screens spec: **0 text nodes under 11 px** and no horizontal overflow at 1440, 1366 and 390 (was 12, 12 and 9); first card top 664, 663 and 922 px and page height 6,278, 6,277 and 11,885 px, unchanged from 2.7.
+- A throw-away spec scrolled the whole lore guide in 13 steps at all three sizes: no text under 11 px (deleted afterwards). Looked at: the dashboard at 1440 and 390, the phone drawer, the first lore screen at 390, and contact sheets of the lore guide at 390 and 1440. The only clipping was the "MARVEL" chip, fixed.
+- `marvel-vault.db` was not used by any run of this package. `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched. No commit or push.
+
+### M3 — The deadline (in progress: 3.1 on 2026-12-01)
+
+**3.1 Mission model and the finale checkpoint** (Opus, 2026-12-01).
+
+*What exists now.*
+- **`src/lib/missions.ts`**: `type Mission = { id; title; shortTitle; finaleContentId; releaseDate; universes }`, `MISSIONS = [DOOMSDAY]` and `ACTIVE_MISSION` (the one the dashboard shows). Pure functions:
+  - `readinessSet(mission)`: every `required` title in the mission's universes released before its date, without the finale (54 titles: 47 movies, 7 series with 50 episodes);
+  - `missionStats(mission, index)` (`getStats` over that set), `countsTowardReadiness`, `missionFinale`, `isMissionFinale`;
+  - `missionMoment` (00:00 UTC, the release lock's clock) and `missionLocalMoment` (the viewer's midnight, for the countdown after hydration);
+  - `missionCaption` ("AVENGERS: DOOMSDAY · DEC 18 2026").
+- **The three hard-coded dates are gone.**
+  - `DOOMSDAY` and `DOOMSDAY_UTC` in `nexus-app.tsx` now come from the mission, with the same two midnights as 2.4 (gap C23).
+  - The clock's caption, heading and spoken text in `doom-clock.tsx` come from the mission.
+  - The lore guide's finale beat prints the mission's title and date.
+- **Readiness uses the readiness set** everywhere it was `getStats([...MCU_CONTENT, ...XMEN_CONTENT])`:
+  - the dashboard's ring, counts and required time left;
+  - the "Doomsday protocol complete" milestone (`milestones.ts`);
+  - the catch-up toast's "readiness now N%" and the "closer to Doomsday" line (`feedback.ts`).
+  The Mission filter's "Doomsday" shows the readiness set and the finale.
+- **The catalogue gains `avengers-doomsday`** (movie, MCU, Phase Six, 2026-12-18, required, runtime 0 shown as "TBD", still one tickable unit). It also requires Deadpool & Wolverine, so its prerequisites are exactly the readiness set (gap D27). The characterisation snapshots gained its line in each report and nothing else changed (3 dependent counts rose by one).
+- **`PosterImage`** (`components/nexus/poster-image.tsx`) replaces every `next/image` poster and backdrop:
+  - the card, the poster tile, the billboard and its chips, the drawer, the palette, the catch-up wizard, the lore guide and the sign-in wall;
+  - for an id in `ART_PENDING` (`src/lib/media.ts`), or an image that fails to load, it draws a tinted brand gradient. Posters add the brand mark and the title, the title hidden under 64 px wide; backdrops show the gradient only (gap D30);
+  - the catalogue test's allow-list holds `avengers-doomsday` and must equal `ART_PENDING`;
+  - the sign-in wall only uses titles with art, so its posters are the same as before.
+- **When the countdown reaches zero.**
+  - The clock reads "NOW SHOWING" over "DOOMSDAY IS HERE", and the phone chip "Doomsday is here".
+  - The pace chip and its panel go (they already needed days left above 0; the panel now also closes).
+  - The lore guide's finale panel reads "Now · Doomsday is here".
+- **The billboard and the finale.**
+  - Once the readiness set is satisfied, the billboard on both mission tabs shows the finale under "THE FINALE": "Releases Dec 18, 2026" before release, then **Mark Avengers: Doomsday watched** (package 3.5 makes it open Wrapped, gap C34).
+  - Before that, on the MCU tab, the finale is simply the next title and sends the viewer to its first missing prerequisite.
+  - After it is watched the billboard reads "Avengers: Doomsday watched".
+  - The other tab's chip no longer repeats a title the billboard shows.
+- **Where it does not appear.** The catch-up wizard leaves the finale out. Its card carries a gold "Finale" badge instead of "Required" (gap D29).
+
+*Tests.*
+- `tests/unit/missions.test.tsx` (20):
+  - the mission data;
+  - the readiness set, and its numbers unchanged (47 + 50, equal to the pre-3.1 `getStats` without the finale);
+  - the finale's prerequisites equal the readiness set;
+  - before, on and after release: the lock (prerequisite, then unreleased, then open), the server's answer and readiness after the watch;
+  - the catch-up wizard;
+  - the milestones (readiness completes "Doomsday", the finale completes Phase Six and the MCU);
+  - the catch-up toast;
+  - the clock before and at zero, and the pace chip;
+  - the billboard before, on and after release, incomplete and watched;
+  - the placeholder.
+- `tests/e2e/mission.spec.ts` (2 × 3 sizes):
+  - the finale's card and drawer: Finale badge, "TBD", placeholder art, no request for missing art;
+  - with the browser's clock set to 18 December 12:00 UTC: the clock or chip, no pace chip, "DOOMSDAY READY", and the finale on the billboard on both mission tabs without a repeating chip.
+- Updated for the 93rd title:
+  - the characterisation snapshots (finale lines only), the graph, engine, property and API tests (one more dependent; "unreleased" is now among the refusals the random walk meets);
+  - the catalogue test (allow-lists for art and the unknown runtime);
+  - the 2.7 phase counts ("Phase Six · 0/8");
+  - `tests/helpers/viewing.ts`: `WATCHABLE_IDS` and `fullAccount` leave out titles unreleased on the fixed `NOW`.
+
+*Decisions beyond the text above* (in the gaps file as C32–C34, D27–D30 and E4).
+1. The finale also needs Deadpool & Wolverine (D27).
+2. The plan's "56 episodes" was 50 at the time, since Secret Invasion became optional; it is 56 again since Hawkeye moved into the MCU (below).
+3. Left out of the catch-up wizard; a Finale badge; on both mission tabs' billboards (D29).
+4. Backdrops show the gradient only; missing art is listed ahead in `ART_PENDING` (D30).
+5. Kept from 2.4: the clock counts to the viewer's midnight, the lock opens at 00:00 UTC (C32).
+6. The MCU tab's completion and the MCU and Phase Six milestones now include the finale (C33).
+
+**Verification after 3.1, 2026-12-01** (scratch databases only):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 397 passed in 20 files (375 + 20 new + 2 more catalogue tests); `npm run build`: OK.
+- Browser tests against a production build: 124 passed, 6 skipped and 2 failed on the first full run. The 2 failures were phone tests (the screenshot spec and the far-time-zone hydration test) that "timed out" after 56 minutes and 3.1 hours against a 4-minute limit, so the machine was asleep, not the app slow; the run took 4.2 hours. After rebuilding with the last fixes, the mission, screenshot and server-render specs passed at all three sizes (18 of 18), and the mission spec once more after the placeholder tweak (6 of 6).
+- Layout numbers: 1440 and 1366 unchanged (first card 664 and 663 px, page 6,278 and 6,277 px); 390 first card 922 px, page **12,081 px** (was 11,885: the finale adds a card to Phase Six, one column on phones). Text under 11 px: 0 everywhere; no horizontal overflow.
+- Looked at: the billboard after release day at 1440 and 390 (MCU and X-Men tabs), the finale's card at 1440 and 390, its drawer at 390. What the shots showed, and was fixed:
+  - the backdrop placeholder's title sat under the clock;
+  - the X-Men tab's MCU chip repeated the finale;
+  - the card's lock badge covered the placeholder's title.
+- `marvel-vault.db` was not used by any run of this package (110,592 bytes, timestamp unchanged since before 2.8). `src/lib/watch-links.ts` and `public/watch-links.csv` are untouched. No commit or push.
+
+**Hawkeye moved into the MCU and made required** (Opus, 2026-12-01; the owner's request, outside the package list: "behave like the rest of the MCU titles, not unlocking just after Endgame").
+- `src/lib/catalogue/street.ts` no longer lists it; `src/lib/catalogue/mcu.ts` has it in release order (2021-11-24, Phase Four, between Eternals and Spider-Man: No Way Home), `required: true`, with no override, so the release chain applies. The id `hawkeye`, its six episodes, titles, summary and art are unchanged, so saved progress keeps working. Echo stays in the Street-Level saga with `requires: ["hawkeye"]`. The lore guide's Street-Level screen shows Jessica Jones Season 2 in Hawkeye's place.
+- Effect:
+  - it needs the 28 required MCU titles before it (it needed Endgame's chain of 22), so it unlocks after Shang-Chi, not after Endgame;
+  - the 31 MCU titles after it need it, and Echo now needs 29 titles (it needed 23);
+  - it counts toward Doomsday readiness.
+- Numbers that moved:
+  - required MCU and X-Men titles: 54 → 55;
+  - readiness: 97 → 103 units (47 movies + 56 episodes, the plan's original number again);
+  - required runtime: 8,410 → 8,703 minutes;
+  - prerequisites of `multiverse-of-madness` 30 → 31, `visionquest` 43 → 44, `avengers-doomsday` 54 → 55;
+  - the MCU tab: 62 titles, 145 episodes in 21 seasons. The Street-Level tab: 17 titles.
+- Existing progress: nothing is deleted. Accounts that watched later MCU titles without Hawkeye, or Hawkeye before the titles it now needs, see those rows as "Watched out of order" (gap C35).
+- Tests updated for the rule change:
+  - the characterisation snapshots: 32 chains gained Hawkeye, and Hawkeye's lines moved to its MCU place; a script confirmed nothing else changed;
+  - the graph, catalogue and engine tests, and the 2.7 phase counts ("Phase Four · 0/18");
+  - the catch-up unit, wizard and browser tests now pick Echo, which brings in 29 titles through Hawkeye;
+  - `tests/unit/missions.test.tsx`: 47 + 56;
+  - the property tests: the walks try the unreleased finale on purpose. The old-server comparison's two Street fixes (2 and 6) got fixed cases of their own, because the random walks no longer reach a Street orphan now that Echo sits behind 29 titles.
+
+**Verification, 2026-12-01** (scratch databases only):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 399 passed in 20 files; `npm run build`: OK.
+- Browser suite against a production build: 126 passed, 6 skipped, in 7.6 minutes. 1440 and 1366 layout numbers unchanged (Phase Four still fills the same rows); 390 page 12,274 px (one more card). Text under 11 px: 0; no horizontal overflow.
+- `marvel-vault.db` not used. `src/lib/watch-links.ts` and `public/watch-links.csv` untouched. No commit or push.
+
+**Migration 5: Hawkeye skipped for accounts already past it** (Opus, 2026-12-01; the owner's request: "people who have gone ahead of Hawkeye end up viewing it as skipped, not that they have to watch it right now").
+- `src/lib/migrations.ts` version 5, data only. It runs one `INSERT OR IGNORE INTO skips … SELECT`, which gives a skip on `hawkeye` (reason `manual`, `skipped_at` the migration's time) to every user who has a progress row on any title that depended on Hawkeye on 2026-12-01 and has fewer than all 6 Hawkeye episodes. Those titles are frozen in the SQL: the 31 MCU titles after it and Echo.
+  - A finished Hawkeye, or an existing skip on it, is left alone.
+  - No progress row is read for anything else or changed.
+  - It runs once per database, on the first request after deploy, like every migration.
+- Effect for those accounts: Hawkeye shows "Skipped" with "Watch anyway", their later titles stay unlocked and in order, and any Hawkeye episodes they watched stay. (Readiness first left a skipped Hawkeye out; since the skip rule below, its time stays in until it is watched.)
+- Still out of order (gap C35): an account that watched Hawkeye back when it needed only Endgame, without a title it needs now.
+- Gap A12 is new: it writes data, so take a backup before pushing. §4.3's table now lists it as version 5; 5.2's `title_notes` and 4.4's `push_subscriptions`, planned as 5 and 6, take the next free numbers when they ship.
+- Tests (`tests/api/migrations.test.ts`, +2 and the version list):
+  - six accounts at version 4 (past Hawkeye; finished it; two episodes then later films; nothing after it; Echo only; already skipped): exactly the right four get or keep a skip, nothing else changes, and a second run is a no-op;
+  - an account that watched every MCU title in order up to No Way Home without Hawkeye is out of order before and in order after, with Hawkeye skipped.
+
+**Verification, 2026-12-01** (scratch databases only):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 401 passed in 20 files; `npm run build`: OK.
+- Browser specs against a production build (smoke, skip, catch-up, out-of-order, mission, server-render): 42 passed at the three sizes.
+- Your `next dev` was not running, so editing the migration could not apply it to `marvel-vault.db`; it is unchanged (110,592 bytes). `src/lib/watch-links.ts` and `public/watch-links.csv` untouched. No commit or push.
+
+**A skip only unlocks; "Unwatched" includes skipped titles** (Opus, 2026-12-01; the owner's decision: skipping should not lower the Doomsday time needed, only watching should, and the readiness ring follows the same rule).
+- `src/lib/engine/stats.ts`:
+  - a skipped title's unwatched units stay in `remainingUnits`, `remainingRuntime`, `remainingEpisodes`, the total and the percentage;
+  - `skippedUnits` / `skippedRuntime` are now the skipped part of what remains;
+  - `complete` means every counted title is fully watched.
+
+  So "Required time left", the pace chip, the readiness %, Remaining, each tab's completion bar and "DOOMSDAY READY" only move when something is watched. The readiness counts' "Skipped" row is now the part of Remaining that is skipped (its spoken name says "N of them skipped").
+- Locks are unchanged. A skip still clears a title for unlocking and for the billboard's "next" title. The finale now takes the billboard once its lock is clear (`missingPrerequisite`), not when readiness is complete, so a skipped Hawkeye does not hide it.
+- The "Unwatched" filter lists every title not fully watched, skipped ones included; "Skipped" still lists only those.
+- The skip dialog adds, for a readiness title: "Its time still counts toward Doomsday readiness until you watch it."
+- §4.4's stats paragraph and the §4.7 stats row now state the new rule. Gaps D32 (what changed against 2.2) and D33 (3.2's Essential path has to show its own hours) are new.
+- Tests:
+  - `tests/unit/engine.test.ts`: all required skipped is not complete, with everything remaining and skipped; a skipped series changes only the skipped share, and watching its episode lowers the time left;
+  - `tests/unit/missions.test.tsx`: a skipped Hawkeye clears the finale's lock but leaves readiness at 97% with Hawkeye's 6 episodes remaining;
+  - `tests/unit/skip-ui.test.tsx`: the new dialog line;
+  - `tests/e2e/skip.spec.ts`: Remaining unchanged by the skip, and "Unwatched" shows the skipped title.
+
+**Verification, 2026-12-01** (scratch databases only):
+- lint: 0 errors (same one warning); typecheck: clean; `npm test`: 402 passed in 20 files; `npm run build`: OK.
+- Browser specs against a production build (skip, mission, catch-up, smoke, archive-views, page-top, screens, instant-ticks): 75 passed at the three sizes. Layout numbers unchanged: 1440 664 / 6,278 px, 1366 663 / 6,277 px, 390 922 / 12,274 px; text under 11 px 0; no overflow.
+- `marvel-vault.db` unchanged (110,592 bytes). `src/lib/watch-links.ts` and `public/watch-links.csv` untouched. No commit or push.

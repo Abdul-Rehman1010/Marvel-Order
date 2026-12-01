@@ -11,12 +11,12 @@ import { formatDuration } from "@/lib/engine/format";
 import type { Stats } from "@/lib/engine/stats";
 
 /**
- * Watched and remaining units, plus a "Skipped" row when any units are skipped. The three add up to
- * the checkpoint total: skipped units are neither watched nor still to do.
+ * Watched and remaining units, plus a "Skipped" row when any units are skipped. Skipped units are
+ * part of "Remaining" (a skip only unlocks later titles, 2026-12-01): the row says how many of them.
  */
 export function CheckpointCounts({ watched, remaining, skipped }: { watched: number; remaining: number; skipped: number }) {
   return (
-    <dl className="checkpoint-counts" aria-label={`${watched} items watched, ${remaining} items remaining${skipped ? `, ${skipped} skipped` : ""}`}>
+    <dl className="checkpoint-counts" aria-label={`${watched} items watched, ${remaining} items remaining${skipped ? `, ${skipped} of them skipped` : ""}`}>
       <div className="watched-count">
         <dt><Check size={13} /> <span>Watched</span></dt>
         <dd>{watched}</dd>
@@ -84,6 +84,7 @@ export function StatusStrip({
     };
   }, [paceOpen]);
 
+  // No pace once readiness is complete or the countdown has reached zero (3.1): the chip and its panel go.
   const perDay = !doomsdayComplete && daysUntilDoomsday > 0 ? doomsdayStats.remainingRuntime / 60 / daysUntilDoomsday : null;
 
   return (
@@ -107,7 +108,7 @@ export function StatusStrip({
             <Gauge size={14} aria-hidden="true" /> ≈ {formatMinutes(perDay)}/day
           </button>
         )}
-        {paceOpen && (
+        {paceOpen && perDay !== null && (
           <div id={paceId} className="pace-popover" role="group" aria-label="Viewing pace">
             <PacePlanner remainingSeconds={doomsdayStats.remainingRuntime} daysLeft={daysUntilDoomsday} complete={doomsdayComplete} />
           </div>

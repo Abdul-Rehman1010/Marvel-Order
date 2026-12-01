@@ -1,12 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import { Check, Compass, LockKeyhole, Orbit, SkipForward } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { CONTENT, type ContentItem, type Universe } from "@/lib/content";
 import { isSkipped, isWatchedComplete, lockReason, type ViewingIndex } from "@/lib/engine/state";
-import { posterUrl } from "@/lib/media";
+import { PosterImage } from "@/components/nexus/poster-image";
 import { useDialogBehavior } from "@/lib/use-motion";
 
 const UNIVERSE_TAGS: Record<Universe, string> = { mcu: "MCU", xmen: "X-Men", street: "Street-Level" };
@@ -115,7 +114,7 @@ export function CommandPalette({
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => activate(item)}
               >
-                <span className="palette-thumb"><Image src={posterUrl(item)} alt="" fill sizes="32px" /></span>
+                <span className="palette-thumb"><PosterImage item={item} sizes="32px" /></span>
                 <span className="palette-copy">
                   <strong>{item.title}</strong>
                   <small>{UNIVERSE_TAGS[item.universe]} · {item.phase}</small>

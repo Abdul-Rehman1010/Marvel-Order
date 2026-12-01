@@ -9,7 +9,7 @@
 .mobile-tab-label { display: none; }
 .universe-switch strong { font: 700 13px/1.2 var(--display); }
 .universe-switch small { margin-top: 5px; font-size: 11px; color: var(--muted); letter-spacing: .04em; }
-.marvel-word, .x-word, .street-word { min-width: 43px; height: 27px; display: grid; place-items: center; color: #061008; background: var(--mcu); border-radius: 5px; font: 800 10px/1 var(--display); }
+.marvel-word, .x-word, .street-word { min-width: 43px; height: 27px; padding: 0 6px; display: grid; place-items: center; color: #061008; background: var(--mcu); border-radius: 5px; font: 800 11px/1 var(--display); }
 .x-word { min-width: 29px; color: #161107; background: var(--xmen); font-size: 21px; }
 .street-word { color: #19080b; background: var(--street); }
 .switch-track { width: calc((100% - 10px) / 3); height: calc(100% - 10px); position: absolute; left: 5px; top: 5px; border: 1px solid rgb(70 224 124 / 40%); border-radius: 11px; background: linear-gradient(135deg, rgb(70 224 124 / 13%), rgb(168 255 96 / 8%)); transition: transform .28s ease, border-color .28s ease; }
@@ -29,7 +29,7 @@
 .checkpoint-counts { margin: 13px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: rgb(5 10 8 / 38%); }
 .checkpoint-counts > div { min-width: 0; padding: 8px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .checkpoint-counts > div + div { border-left: 1px solid var(--border); }
-.checkpoint-counts dt { min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 6px; color: var(--muted); font: 700 10px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; }
+.checkpoint-counts dt { min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 6px; color: var(--muted); font: 700 11px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; }
 .checkpoint-counts dt svg { flex: 0 0 auto; }
 .checkpoint-counts dt span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .checkpoint-counts dd { flex: 0 0 auto; margin: 0; color: var(--text); font: 750 18px/1 var(--display); font-variant-numeric: tabular-nums; }

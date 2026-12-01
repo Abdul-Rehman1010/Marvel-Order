@@ -36,7 +36,7 @@
 .viewing-path.compact p { margin: 4px 0 0; color: var(--secondary); font-size: 12px; line-height: 1.35; }
 .viewing-path-header { padding: 13px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); }
 .viewing-path-header > div { min-width: 0; display: grid; }
-.viewing-path-header > div > span { color: var(--muted); font: 700 10px/1 var(--display); letter-spacing: .08em; }
+.viewing-path-header > div > span { color: var(--muted); font: 700 11px/1 var(--display); letter-spacing: .08em; }
 .viewing-path-header strong { margin-top: 5px; color: var(--text); font: 700 15px/1.2 var(--display); }
 .viewing-path-header p { margin: 4px 0 0; color: var(--secondary); font-size: 12px; line-height: 1.4; }
 .viewing-path-header > span { flex: 0 0 auto; padding: 5px 7px; border: 1px solid var(--border); border-radius: 99px; color: var(--muted); background: var(--raised); font: 700 11px/1 var(--display); font-variant-numeric: tabular-nums; }
@@ -53,8 +53,8 @@ button.viewing-path-row:hover { border-color: var(--global); background: var(--h
 .viewing-path-marker { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; }
 .viewing-path-copy { min-width: 0; display: grid; }
 .viewing-path-copy strong { color: var(--text); font: 680 12px/1.3 var(--display); overflow-wrap: anywhere; }
-.viewing-path-copy small { margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 1.25; text-transform: capitalize; }
-.viewing-path-status { padding: 4px 6px; border-radius: 99px; font: 700 9px/1 var(--display); letter-spacing: .035em; white-space: nowrap; text-transform: uppercase; }
+.viewing-path-copy small { margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.25; text-transform: capitalize; }
+.viewing-path-status { padding: 4px 6px; border-radius: 99px; font: 700 11px/1 var(--display); letter-spacing: .035em; white-space: nowrap; text-transform: uppercase; }
 .viewing-path-list li.complete .viewing-path-marker, .viewing-path-list li.complete .viewing-path-status { color: var(--complete); }
 .viewing-path-list li.complete .viewing-path-status { background: rgb(101 214 163 / 10%); }
 .viewing-path-list li.pending .viewing-path-marker, .viewing-path-list li.pending .viewing-path-status { color: var(--error); }

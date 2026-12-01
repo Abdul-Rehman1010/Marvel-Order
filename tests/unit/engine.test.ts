@@ -27,6 +27,7 @@ import {
   type ViewingState,
 } from "@/lib/engine/state";
 import { getStats, recentPace } from "@/lib/engine/stats";
+import { DOOMSDAY, readinessSet } from "@/lib/missions";
 
 import {
   EARLIER,
@@ -119,14 +120,15 @@ describe("watch", () => {
     expect(apply(apply(state, skip("xmen-2000")).state, watch("multiverse-of-madness")).addedRows).toHaveLength(1);
   });
 
-  it("a skipped prerequisite counts: Endgame skipped opens Hawkeye, once the films before Endgame are done", () => {
+  it("a skipped prerequisite counts: Endgame skipped opens Far From Home, once the films before Endgame are done", () => {
+    // (Hawkeye was the example until it moved into the MCU on 2026-12-01; Far From Home follows Endgame directly.)
     const beforeEndgame = requiredThrough(MCU_CONTENT, "captain-marvel");
     const skipped = apply(watchedState(beforeEndgame), skip("endgame")).state;
-    expect(apply(skipped, watch("hawkeye", 1)).addedRows).toHaveLength(1);
+    expect(apply(skipped, watch("far-from-home")).addedRows).toHaveLength(1);
 
     // Skipping Endgame alone is not enough: locks look at every transitive prerequisite.
     const onlyEndgame = apply(EMPTY_STATE, skip("endgame")).state;
-    expect(refuse(onlyEndgame, watch("hawkeye", 1))).toMatchObject({ code: "locked", missingId: "iron-man" });
+    expect(refuse(onlyEndgame, watch("far-from-home"))).toMatchObject({ code: "locked", missingId: "iron-man" });
   });
 
   it("watchAll marks every remaining unit and leaves the ones already watched alone", () => {
@@ -153,8 +155,9 @@ describe("unwatch", () => {
     for (const candidate of STREET_CONTENT.filter((entry) => !["hawkeye", "echo"].includes(entry.id))) {
       expect(left.has(candidate.id), candidate.id).toBe(true);
     }
-    // `cleared` lists exactly the dependents that had rows (the unpublished series had none).
-    expect(outcome.cleared).toEqual(dependents("iron-man").filter((id) => id !== "friendly-spider-man-2"));
+    // `cleared` lists exactly the dependents that had rows (the unpublished series and the
+    // unreleased finale had none).
+    expect(outcome.cleared).toEqual(dependents("iron-man").filter((id) => !["friendly-spider-man-2", "avengers-doomsday"].includes(id)));
     expect(outOfOrderTitles(outcome.state)).toEqual([]);
   });
 
@@ -205,7 +208,7 @@ describe("unwatch", () => {
     expect(outcome.cleared).toContain("echo");
     const defendersEra = STREET_CONTENT.filter((candidate) => !["hawkeye", "echo"].includes(candidate.id));
     for (const candidate of defendersEra) expect(left.has(candidate.id), candidate.id).toBe(true);
-    expect(outcome.cleared).toHaveLength(dependents("endgame").length - 1); // all but the unpublished series
+    expect(outcome.cleared).toHaveLength(dependents("endgame").length - 2); // all but the unpublished series and the unreleased finale
   });
 
   it("full account, un-watch X-Men (2000): the 13 later X-Men films and the MCU from Multiverse of Madness on", () => {
@@ -214,8 +217,9 @@ describe("unwatch", () => {
     const cleared = outcome.cleared.map((id) => item(id).universe);
 
     expect(cleared.filter((universe) => universe === "xmen")).toHaveLength(13);
-    // 28 MCU titles depend on it; 27 had rows (the unpublished series cannot be watched).
-    expect(dependents("xmen-2000").filter((id) => item(id).universe === "mcu")).toHaveLength(28);
+    // 29 MCU titles depend on it; 27 had rows (the unpublished series cannot be watched, and the
+    // finale, which needs Deadpool & Wolverine since 3.1, is not released on NOW).
+    expect(dependents("xmen-2000").filter((id) => item(id).universe === "mcu")).toHaveLength(29);
     expect(cleared.filter((universe) => universe === "mcu")).toHaveLength(27);
     expect(cleared.filter((universe) => universe === "street")).toHaveLength(0);
     for (const id of ["endgame", "hawkeye", "moon-knight", "no-way-home"]) expect(left.has(id), id).toBe(true);
@@ -610,14 +614,15 @@ describe("formatDuration", () => {
 });
 
 describe("stats", () => {
-  const doomsdaySet = [...MCU_CONTENT, ...XMEN_CONTENT];
-  const required = doomsdaySet.filter((candidate) => candidate.required);
+  // Doomsday readiness (3.1): the required MCU and X-Men titles, without the finale.
+  const doomsdaySet = readinessSet(DOOMSDAY);
+  const required = doomsdaySet;
 
   it("nothing watched: 0%, everything remaining", () => {
     const stats = getStats(doomsdaySet, indexOf(EMPTY_STATE));
     expect(stats).toMatchObject({ percent: 0, ratio: 0, complete: false, watchedUnits: 0, skippedUnits: 0, watchedRuntime: 0 });
     expect(stats.totalUnits).toBe(stats.remainingUnits);
-    expect(stats.totalUnits).toBe(97); // the plan quotes 103; Secret Invasion's 6 episodes became optional on 2026-12-01
+    expect(stats.totalUnits).toBe(103); // 97 after Secret Invasion became optional, 103 again once Hawkeye's 6 episodes joined (both 2026-12-01)
   });
 
   it("a series with an unpublished episode list adds 0 units and 0 runtime and is never complete", () => {
@@ -632,7 +637,8 @@ describe("stats", () => {
   });
 
   it("every other MCU unit watched reads 100% for the MCU tab, although one series is unpublished", () => {
-    const state = watchedState(WATCHABLE_IDS.filter((id) => item(id).universe === "mcu"));
+    // The finale's row is written directly: it is not released on NOW, so it is not in WATCHABLE_IDS.
+    const state = watchedState([...WATCHABLE_IDS.filter((id) => item(id).universe === "mcu"), "avengers-doomsday"]);
     const stats = getStats(MCU_CONTENT, indexOf(state), { includeOptional: true });
     expect(stats).toMatchObject({ percent: 100, ratio: 1, complete: true, remainingUnits: 0, remainingRuntime: 0, remainingEpisodes: 0 });
     expect(stats.watchedSeries).toBe(stats.series);
@@ -650,33 +656,36 @@ describe("stats", () => {
     expect(done).toMatchObject({ percent: 100, ratio: 1, complete: true });
   });
 
-  it("every required title skipped: finite numbers, and complete", () => {
+  it("every required title skipped: finite numbers, and nothing counts as done (a skip only unlocks)", () => {
     const state: ViewingState = { rows: [], skips: required.map((candidate) => ({ contentId: candidate.id, reason: "triage", skippedAt: EARLIER })) };
     const stats = getStats(doomsdaySet, indexOf(state));
-    expect(stats).toMatchObject({ percent: 100, ratio: 1, complete: true, totalUnits: 0, watchedUnits: 0, remainingRuntime: 0, skippedUnits: 97 });
+    const nothing = getStats(doomsdaySet, indexOf(EMPTY_STATE));
+    // Since 2026-12-01 skipped units stay in the totals, the remaining time and the percentage.
+    expect(stats).toMatchObject({ percent: 0, ratio: 0, complete: false, totalUnits: 103, watchedUnits: 0, remainingUnits: 103, skippedUnits: 103 });
+    expect(stats.remainingRuntime).toBe(nothing.remainingRuntime);
+    expect(stats.skippedRuntime).toBe(stats.remainingRuntime);
     expect(stats.skippedTitles).toBe(required.length);
     for (const value of Object.values(stats)) if (typeof value === "number") expect(Number.isFinite(value)).toBe(true);
   });
 
-  it("skipping a partly watched series: its watched episodes still count once, the rest are skipped", () => {
+  it("skipping a partly watched series changes no number but the skipped share; watching it afterwards does", () => {
     const before = watchedState([...SAGA_FILMS, ["wandavision", [1, 2, 3, 4, 5, 6, 7, 8]]]);
     const after = apply(before, skip("wandavision")).state;
     const a = getStats(doomsdaySet, indexOf(before));
     const b = getStats(doomsdaySet, indexOf(after));
     const finale = item("wandavision").episodes![8].runtimeSec;
 
-    expect(b.watchedUnits).toBe(a.watchedUnits);
-    expect(b.watchedRuntime).toBe(a.watchedRuntime);
-    expect(b.skippedUnits).toBe(1);
-    expect(b.skippedRuntime).toBe(finale);
-    expect(b.skippedTitles).toBe(1);
-    expect(b.remainingRuntime).toBe(a.remainingRuntime - finale); // remaining time excludes skipped units
-    expect(b.totalUnits).toBe(a.totalUnits - 1);
-    expect(b.ratio).toBeLessThanOrEqual(1);
-    expect(b.ratio).toBeGreaterThan(a.ratio);
-    // Every unit is counted exactly once.
-    expect(b.watchedUnits + b.remainingUnits + b.skippedUnits).toBe(a.watchedUnits + a.remainingUnits);
-    expect(b.watchedRuntime + b.remainingRuntime + b.skippedRuntime).toBe(a.watchedRuntime + a.remainingRuntime);
+    // A skip only unlocks (2026-12-01): totals, remaining time and percentage are unchanged ...
+    const { skippedUnits, skippedRuntime, skippedTitles } = b;
+    expect({ ...a, skippedUnits, skippedRuntime, skippedTitles }).toEqual(b);
+    // ... and the skipped share is the one unwatched episode, still part of what remains.
+    expect({ skippedUnits, skippedRuntime, skippedTitles }).toEqual({ skippedUnits: 1, skippedRuntime: finale, skippedTitles: 1 });
+
+    // Watching that episode is what lowers the time left; it also ends the skip.
+    const watched = apply(after, { type: "watch", contentId: "wandavision", episode: 9 }).state;
+    const c = getStats(doomsdaySet, indexOf(watched));
+    expect(c.remainingRuntime).toBe(b.remainingRuntime - finale);
+    expect(c).toMatchObject({ skippedUnits: 0, skippedRuntime: 0, skippedTitles: 0, watchedUnits: b.watchedUnits + 1 });
   });
 
   it("optional titles count only when asked for", () => {

@@ -9,6 +9,8 @@ import path from "node:path";
 import { createClient, type Client } from "@libsql/client";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
+import { CONTENT_BY_ID, MCU_CONTENT } from "@/lib/catalogue";
+import { indexOf, isSkipped, lockReason, outOfOrderTitles, unitEpisodes, type ViewingState } from "@/lib/engine/state";
 import {
   MIGRATIONS,
   isRetryableMigrationError,
@@ -193,8 +195,8 @@ describe("migrate", () => {
     const result = await migrate(client);
 
     expect(result).toEqual({ applied: ALL_VERSIONS, current: LATEST });
-    expect(ALL_VERSIONS).toEqual([1, 2, 3, 4]);
-    expect((await recordedVersions(client)).map((row) => row.version)).toEqual([1, 2, 3, 4]);
+    expect(ALL_VERSIONS).toEqual([1, 2, 3, 4, 5]);
+    expect((await recordedVersions(client)).map((row) => row.version)).toEqual([1, 2, 3, 4, 5]);
     expect((await schemaObjects(client)).map(({ type, name }) => `${type}:${name}`)).toEqual([
       "index:progress_user_idx",
       "index:sessions_user_idx",
@@ -353,6 +355,83 @@ describe("migrate", () => {
     };
     await expect(migrate(client, { migrations: [...BASELINE, hostile] })).rejects.toThrow(/Unsafe SQL identifier/);
     expect(await columnsOf(client, "users")).toContain("id");
+  });
+});
+
+describe("version 5: Hawkeye skipped for accounts already past it (2026-12-01)", () => {
+  const AT = "2026-11-20T00:00:00.000Z";
+  const hawkeye = (episodes: number[]) => episodes.map((episode) => ["hawkeye", episode] as const);
+  const ACCOUNTS: Record<string, (readonly [string, number])[]> = {
+    past: [["no-way-home", -1]], // watched a later MCU film, no Hawkeye: skipped
+    finished: [...hawkeye([1, 2, 3, 4, 5, 6]), ["no-way-home", -1]], // finished Hawkeye: left alone
+    partly: [...hawkeye([1, 2]), ["multiverse-of-madness", -1]], // two episodes, then later films: skipped, episodes kept
+    before: [["iron-man", -1], ["shang-chi", -1]], // nothing after Hawkeye: left alone
+    echo: [["echo", 1]], // Echo without Hawkeye: skipped
+    alreadySkipped: [["no-way-home", -1]], // has its own skip: unchanged
+  };
+
+  async function databaseAtVersion4() {
+    const client = open(newDatabaseUrl());
+    await migrate(client, { migrations: MIGRATIONS.slice(0, 4) });
+    for (const [user, rows] of Object.entries(ACCOUNTS)) {
+      await client.execute({ sql: "INSERT INTO users (id, username, username_key, password_hash, created_at) VALUES (?, ?, ?, 'x', ?)", args: [user, user, user.toLowerCase(), AT] });
+      for (const [contentId, episode] of rows) {
+        await client.execute({ sql: "INSERT INTO progress (user_id, content_id, episode, watched_at) VALUES (?, ?, ?, ?)", args: [user, contentId, episode, AT] });
+      }
+    }
+    await client.execute({ sql: "INSERT INTO skips (user_id, content_id, reason, skipped_at) VALUES ('alreadySkipped', 'hawkeye', 'triage', ?)", args: [AT] });
+    return client;
+  }
+
+  it("adds a manual skip on Hawkeye exactly where a later title is watched and Hawkeye is not finished", async () => {
+    const client = await databaseAtVersion4();
+    const progressBefore = (await dumpData(client)).progress;
+
+    expect(await migrate(client)).toEqual({ applied: [5], current: 5 });
+
+    const skips = (await client.execute("SELECT user_id, content_id, reason, skipped_at FROM skips ORDER BY user_id")).rows.map((row) => ({ ...row }));
+    expect(skips.map(({ user_id, reason }) => [user_id, reason])).toEqual([
+      ["alreadySkipped", "triage"],
+      ["echo", "manual"],
+      ["partly", "manual"],
+      ["past", "manual"],
+    ]);
+    expect(skips.every((row) => row.content_id === "hawkeye")).toBe(true);
+    for (const row of skips.filter((entry) => entry.reason === "manual")) {
+      expect(row.skipped_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    }
+    // No progress row is touched: Hawkeye's watched episodes stay.
+    expect((await dumpData(client)).progress).toEqual(progressBefore);
+    // Running again changes nothing.
+    expect(await migrate(client)).toEqual({ applied: [], current: 5 });
+  });
+
+  it("an account that watched the MCU in order up to No Way Home, without Hawkeye: out of order before, in order after", async () => {
+    const client = open(newDatabaseUrl());
+    await migrate(client, { migrations: MIGRATIONS.slice(0, 4) });
+    await client.execute({ sql: "INSERT INTO users (id, username, username_key, password_hash, created_at) VALUES ('fan', 'fan', 'fan', 'x', ?)", args: [AT] });
+    const before = MCU_CONTENT.slice(0, MCU_CONTENT.findIndex((item) => item.id === "hawkeye")).filter((item) => item.required);
+    for (const item of [...before, CONTENT_BY_ID.get("no-way-home")!]) {
+      for (const episode of unitEpisodes(item)) {
+        await client.execute({ sql: "INSERT INTO progress (user_id, content_id, episode, watched_at) VALUES ('fan', ?, ?, ?)", args: [item.id, episode, AT] });
+      }
+    }
+    const read = async (): Promise<ViewingState> => ({
+      rows: (await client.execute("SELECT content_id, episode, watched_at FROM progress")).rows.map((row) => ({
+        contentId: String(row.content_id), episode: Number(row.episode), watchedAt: String(row.watched_at), backfilled: false,
+      })),
+      skips: (await client.execute("SELECT content_id, skipped_at FROM skips")).rows.map((row) => ({
+        contentId: String(row.content_id), reason: "manual" as const, skippedAt: String(row.skipped_at),
+      })),
+    });
+
+    expect(outOfOrderTitles(await read())).toEqual(["no-way-home"]);
+    await migrate(client);
+    const after = await read();
+    expect(outOfOrderTitles(after)).toEqual([]);
+    expect(isSkipped(CONTENT_BY_ID.get("hawkeye")!, indexOf(after))).toBe(true);
+    // Multiverse of Madness (needs X-Men too) aside, the next MCU title is open, not blocked by Hawkeye.
+    expect(lockReason(CONTENT_BY_ID.get("ms-marvel")!, indexOf(after), new Date("2026-12-01T00:00:00Z"))).toEqual({ kind: "prerequisite", item: CONTENT_BY_ID.get("xmen-2000") });
   });
 });
 

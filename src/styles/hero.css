@@ -12,5 +12,5 @@
 .flap-digit::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgb(0 0 0 / 55%); box-shadow: 0 1px 0 rgb(255 255 255 / 5%); }
 .flap-digit-face { display: block; animation: flap-drop var(--dur-fast) var(--ease-out-expo) both; }
 @keyframes flap-drop { from { transform: translateY(-55%); opacity: 0; filter: blur(1px); } }
-.flap-label { color: var(--muted); font: 650 9px/1 var(--display); text-transform: uppercase; letter-spacing: .12em; }
-.doom-clock-caption { margin: 12px 0 0; text-align: center; color: var(--muted); font: 650 9px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; }
+.flap-label { color: var(--muted); font: 650 11px/1 var(--display); text-transform: uppercase; letter-spacing: .12em; }
+.doom-clock-caption { margin: 12px 0 0; text-align: center; color: var(--muted); font: 650 11px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; }

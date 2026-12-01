@@ -1,12 +1,12 @@
 "use client";
 
-import Image from "next/image";
-
 import { CONTENT, type ContentItem } from "@/lib/content";
-import { posterUrl } from "@/lib/media";
+import { hasArt } from "@/lib/media";
+import { PosterImage } from "@/components/nexus/poster-image";
 
 const COLUMN_COUNT = 4;
-const WALL_ITEMS = CONTENT.filter((_, index) => index % 4 === 1).slice(0, 24);
+// Only titles with bundled art: a generated placeholder would look out of place on the wall.
+const WALL_ITEMS = CONTENT.filter(hasArt).filter((_, index) => index % 4 === 1).slice(0, 24);
 
 /** A purely decorative, slowly drifting poster wall behind the sign-in screen's intro column. No per-user data; same set for every visitor. */
 export function AuthPosterWall() {
@@ -19,7 +19,7 @@ export function AuthPosterWall() {
         <div key={columnIndex} className={`auth-wall-col ${columnIndex % 2 === 0 ? "drift-up" : "drift-down"}`}>
           {[...column, ...column].map((item, itemIndex) => (
             <div key={`${item.id}-${itemIndex}`} className="auth-wall-poster">
-              <Image src={posterUrl(item)} alt="" fill sizes="200px" />
+              <PosterImage item={item} sizes="200px" />
             </div>
           ))}
         </div>

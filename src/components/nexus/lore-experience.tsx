@@ -4,7 +4,9 @@ import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefCallback } from "react";
 
 import type { ContentItem } from "@/lib/content";
+import { formatReleaseDate } from "@/lib/engine/release";
 import type { ViewingIndex } from "@/lib/engine/state";
+import { ACTIVE_MISSION } from "@/lib/missions";
 import { useDialogBehavior, usePrefersReducedMotion, useSwipeToDismiss } from "@/lib/use-motion";
 import { LORE_SCENES, type LoreChapterId, type LoreSceneProps } from "@/components/nexus/lore-scenes";
 
@@ -101,7 +103,7 @@ const CHAPTERS: Chapter[] = [
     title: "Every road leads to Doomsday.",
     beats: [
       "Loki opened the door to branching timelines — since then, universes keep colliding.",
-      () => <>They all lead to <strong>Avengers: Doomsday</strong> — December 18, 2026.</>,
+      () => <>They all lead to <strong>{ACTIVE_MISSION.title}</strong> — {formatReleaseDate(ACTIVE_MISSION.releaseDate)}.</>,
     ],
   },
 ];

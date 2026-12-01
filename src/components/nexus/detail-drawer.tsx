@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { ArrowRight, Check, CheckCheck, Clock3, LockKeyhole, Orbit, Play, RotateCcw, SkipForward, Star, X, Zap } from "lucide-react";
 
 import { dateLabel, unskipBlockedText, visibleLock } from "@/components/nexus/helpers";
@@ -8,7 +7,7 @@ import { isUnitPending, type PendingKeys } from "@/lib/client/outbox";
 import type { ContentItem } from "@/lib/content";
 import { formatLockReason, formatRuntimeOf } from "@/lib/engine/format";
 import { isSkipped, isWatchedComplete, progressKey, unskipBlockers, watchedUnitCount, type ViewingIndex } from "@/lib/engine/state";
-import { backdropUrl } from "@/lib/media";
+import { PosterImage } from "@/components/nexus/poster-image";
 import { useDialogBehavior } from "@/lib/use-motion";
 
 export function DetailDrawer({
@@ -74,7 +73,7 @@ export function DetailDrawer({
       <button className="drawer-backdrop" onClick={onClose} aria-label="Close details" />
       <aside ref={dialogRef} className="detail-drawer" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="drawer-hero">
-          <Image src={backdropUrl(item)} alt="" fill sizes="min(560px, 100vw)" />
+          <PosterImage item={item} variant="backdrop" sizes="min(560px, 100vw)" />
           <div className="drawer-hero-scrim" />
           <button className="close-button" onClick={onClose} aria-label="Close details"><X size={19} /></button>
           <div className="drawer-title">

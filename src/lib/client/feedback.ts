@@ -3,12 +3,12 @@
  * the confirmation before an un-watch that would remove more, and the message when the server
  * refused something. Pure; the words follow ground rule 9 (plain words for actions and errors).
  */
-import { CONTENT, CONTENT_BY_ID, MCU_CONTENT, XMEN_CONTENT } from "@/lib/catalogue";
+import { CONTENT, CONTENT_BY_ID } from "@/lib/catalogue";
 import type { ContentItem } from "@/lib/catalogue/types";
 import { formatDuration } from "@/lib/engine/format";
 import { milestonesReached, newlyUnlocked } from "@/lib/engine/milestones";
+import { ACTIVE_MISSION, countsTowardReadiness, missionStats } from "@/lib/missions";
 import { applyAction, type Action } from "@/lib/engine/reducer";
-import { getStats } from "@/lib/engine/stats";
 import {
   indexOf,
   isWatchedComplete,
@@ -38,8 +38,6 @@ export type ToastSpec =
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const titleOf = (id: string) => CONTENT_BY_ID.get(id)?.title ?? id;
-/** The titles Doomsday readiness is measured over (the required ones among them), as on the dashboard. */
-const DOOMSDAY_TITLES = [...MCU_CONTENT, ...XMEN_CONTENT];
 
 /** "Iron Man", or "WandaVision E03" for an episode. */
 function unitLabel(contentId: string, episode: number) {
@@ -180,7 +178,7 @@ const hasRows = (item: ContentItem, index: ViewingIndex) => unitEpisodes(item).s
 function checkpointToast(item: ContentItem, added: number[], countEpisodes: boolean, endedSkip?: SkipReason): ToastSpec {
   const seconds = added.reduce((sum, episode) => sum + unitRuntime(item, episode), 0);
   const prefix = countEpisodes ? `${plural(added.length, "episode")} · ` : "";
-  const towardDoomsday = item.required && item.universe !== "street";
+  const towardDoomsday = countsTowardReadiness(ACTIVE_MISSION, item);
   const logged = seconds > 0
     ? `${prefix}${formatDuration(seconds)} ${towardDoomsday ? "closer to Doomsday" : "logged in your archive"}`
     : `${prefix}${item.title} logged in your archive`;
@@ -232,7 +230,7 @@ export function actionToasts(
     const milestones = milestonesReached(before, after);
     if (action.backfilled) {
       // The catch-up wizard (2.3): one toast with the readiness the dashboard now shows.
-      const readiness = getStats(DOOMSDAY_TITLES, after).percent;
+      const readiness = missionStats(ACTIVE_MISSION, after).percent;
       const title = `Caught up: ${plural(completed, "title")}${skipped ? `, skipped ${skipped}` : ""} · readiness now ${readiness}%`;
       const detail = milestones.length
         ? milestones.map((milestone) => milestone.title).join(" · ")

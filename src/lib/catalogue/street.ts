@@ -143,16 +143,6 @@ export const street: ContentItem[] = [
     "Jessica confronts a calculating adversary while a changing partnership forces difficult questions about heroism.",
   ),
   streetSeries(
-    "hawkeye",
-    "Hawkeye",
-    "2021-11-24",
-    ["endgame"],
-    [49, 51, 44, 42, 46, 61],
-    ["Never Meet Your Heroes", "Hide and Seek", "Echoes", "Partners, Am I Right?", "Ronin", "So This Is Christmas?"],
-    "Clint Barton teams with skilled young archer Kate Bishop when a threat connected to his past disrupts Christmas in New York.",
-    "Requires Avengers: Endgame before entry. It then bridges the Avengers' street-level consequences into Echo and the renewed Daredevil story.",
-  ),
-  streetSeries(
     "echo",
     "Echo",
     "2024-01-09",

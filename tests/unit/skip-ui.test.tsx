@@ -117,6 +117,7 @@ describe("skip confirmation", () => {
     expect(dialog.textContent).toContain("It will count as cleared for unlocking later titles, but not as watched.");
     expect(screen.getAllByRole("listitem").map((entry) => entry.textContent)).toEqual([
       "Skipping it unlocks The Falcon and the Winter Soldier and 1 more.",
+      "Its time still counts toward Doomsday readiness until you watch it.",
       "Your 3 watched episodes stay.",
       "You can un-skip it later, or still mark it watched.",
     ]);

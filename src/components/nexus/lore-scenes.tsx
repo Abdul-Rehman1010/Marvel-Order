@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { Check, ChevronDown, Lock, SkipForward, Star } from "lucide-react";
 import { useMemo, type CSSProperties } from "react";
 
@@ -11,7 +10,8 @@ import {
   type ContentItem,
 } from "@/lib/content";
 import { isSkipped, isWatchedComplete, type ViewingIndex } from "@/lib/engine/state";
-import { backdropUrl, posterUrl } from "@/lib/media";
+import { PosterImage } from "@/components/nexus/poster-image";
+import { ACTIVE_MISSION } from "@/lib/missions";
 import { POSTER_TINTS, DEFAULT_TINT } from "@/lib/poster-tints";
 
 export type LoreSceneProps = {
@@ -30,7 +30,7 @@ function tintStyle(item: ContentItem) {
 function Poster({ item, className = "", sizes = "160px" }: { item: ContentItem; className?: string; sizes?: string }) {
   return (
     <div className={`lore-poster ${className}`} style={tintStyle(item)}>
-      <Image src={posterUrl(item)} alt="" fill sizes={sizes} />
+      <PosterImage item={item} sizes={sizes} />
     </div>
   );
 }
@@ -38,7 +38,7 @@ function Poster({ item, className = "", sizes = "160px" }: { item: ContentItem; 
 function Backdrop({ item, className = "" }: { item: ContentItem; className?: string }) {
   return (
     <div className={`lore-backdrop-art ${className}`}>
-      <Image src={backdropUrl(item)} alt="" fill sizes="70vw" priority={false} />
+      <PosterImage item={item} variant="backdrop" sizes="70vw" />
     </div>
   );
 }
@@ -185,7 +185,7 @@ export function StreetScene() {
   const lc = CONTENT_BY_ID.get("defenders-luke-cage-1")!;
   const ifist = CONTENT_BY_ID.get("defenders-iron-fist-1")!;
   const defenders = CONTENT_BY_ID.get("defenders-the-defenders")!;
-  const later = [CONTENT_BY_ID.get("defenders-daredevil-2")!, CONTENT_BY_ID.get("hawkeye")!];
+  const later = [CONTENT_BY_ID.get("defenders-daredevil-2")!, CONTENT_BY_ID.get("defenders-jessica-jones-2")!];
   return (
     <div className="lore-scene lore-scene-street">
       <div className="lore-quad">
@@ -237,7 +237,11 @@ export function FinaleScene({ daysLeft, nextUp, onOpenItem }: LoreSceneProps) {
         <span className="line-point" />
       </div>
       <div className="lore-finale-panel">
-        <div className="lore-finale-days"><strong>{daysLeft}</strong><small>days to Doomsday</small></div>
+        <div className="lore-finale-days">
+          {daysLeft > 0
+            ? <><strong>{daysLeft}</strong><small>{daysLeft === 1 ? "day" : "days"} to {ACTIVE_MISSION.shortTitle}</small></>
+            : <><strong>Now</strong><small>{ACTIVE_MISSION.shortTitle} is here</small></>}
+        </div>
         {nextUp && (
           <button className="lore-finale-next" onClick={() => onOpenItem(nextUp)}>
             <Poster item={nextUp} sizes="60px" />

@@ -3,10 +3,14 @@
  */
 import { CONTENT, CONTENT_BY_ID, type ContentItem } from "@/lib/content";
 import { graphRank } from "@/lib/engine/graph";
+import { isReleased } from "@/lib/engine/release";
 import { applyAction, type Action, type ActionFailure, type ActionSuccess } from "@/lib/engine/reducer";
 import { unitEpisodes, type ProgressRow, type ViewingState } from "@/lib/engine/state";
 
-/** The fixed clock most tests use. Nothing in the catalogue is unreleased on this date. */
+/**
+ * The fixed clock most tests use. One title is unreleased on this date: the mission finale,
+ * Avengers: Doomsday (2026-12-18, package 3.1). `WATCHABLE_IDS` and `fullAccount` leave it out.
+ */
 export const NOW = new Date("2026-11-15T12:00:00.000Z");
 /** The timestamp fixture rows carry, so a test can tell them from rows an action adds at `NOW`. */
 export const EARLIER = "2026-01-01T00:00:00.000Z";
@@ -19,8 +23,11 @@ export function item(id: string): ContentItem {
 
 const isPending = (candidate: ContentItem) => candidate.kind === "series" && Boolean(candidate.dataPending);
 
-/** Every title that can be fully watched (so not the series whose episode list is unpublished), in graph order. */
-export const WATCHABLE_IDS = CONTENT.filter((candidate) => !isPending(candidate))
+/**
+ * Every title that can be fully watched on `NOW` (so not the series whose episode list is
+ * unpublished, nor a title released later), in graph order.
+ */
+export const WATCHABLE_IDS = CONTENT.filter((candidate) => !isPending(candidate) && isReleased(candidate, NOW))
   .map((candidate) => candidate.id)
   .sort((a, b) => graphRank(a) - graphRank(b));
 

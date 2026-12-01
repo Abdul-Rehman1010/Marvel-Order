@@ -15,7 +15,7 @@
 .lore-topbar { position: sticky; top: 0; z-index: 5; height: var(--lore-bar-h); padding: env(safe-area-inset-top, 0px) clamp(16px, 4vw, 28px) 0; display: flex; align-items: center; gap: 16px; background: rgb(7 11 8 / 95%); border-bottom: 1px solid var(--border); }
 .lore-back { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 13px; border: 1px solid var(--border); border-radius: 9px; background: var(--base); color: var(--secondary); cursor: pointer; font: 700 13px/1 var(--display); transition: .18s ease; }
 .lore-back:hover { color: var(--text); border-color: var(--lore-accent); }
-.lore-esc-hint { margin-left: 2px; padding: 2px 5px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font: 700 10px/1 var(--display); }
+.lore-esc-hint { margin-left: 2px; padding: 2px 5px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font: 700 11px/1 var(--display); }
 .lore-chapter-label { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 10px; overflow: hidden; }
 .lore-chapter-label span { flex: 0 0 auto; color: var(--muted); font: 700 11px/1 var(--display); font-variant-numeric: tabular-nums; }
 .lore-chapter-label strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 650 13px/1.2 var(--display); color: var(--text); }
@@ -76,10 +76,10 @@
 .lore-strip-card { position: relative; width: clamp(78px, 24vmin, 108px); flex: 0 0 auto; display: grid; justify-items: center; gap: 7px; opacity: 0; animation: lore-stagger-in .5s var(--ease-out-expo) both; animation-delay: calc(var(--i) * 90ms); }
 .lore-strip-tag { min-height: 18px; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity 120ms linear; }
 .lore-stage-scene[data-active="true"] .lore-strip-tag { opacity: clamp(0, calc((var(--lore-p0, 0) - var(--i, 0) * .12) * 3), 1); }
-.lore-strip-number { padding: 3px 6px; border-radius: 5px; background: rgb(11 14 20 / 80%); color: var(--text); font: 700 10px/1 var(--display); }
+.lore-strip-number { padding: 3px 6px; border-radius: 5px; background: rgb(11 14 20 / 80%); color: var(--text); font: 700 11px/1 var(--display); }
 .lore-strip-check { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: rgb(101 214 163 / 90%); color: #06110c; }
 .lore-strip-check.skipped { background: rgb(158 180 212 / 90%); }
-.lore-strip-card small { color: var(--muted); font: 650 10px/1 var(--display); }
+.lore-strip-card small { color: var(--muted); font: 650 11px/1 var(--display); }
 @keyframes lore-stagger-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
 
 /* -- 2. Locks -- */
@@ -105,10 +105,10 @@
 .lore-required-line .lore-poster { width: clamp(60px, 26vmin, 116px); }
 .lore-optional-row { display: flex; gap: 14px; }
 .lore-optional-chip { width: clamp(48px, 20vmin, 86px); display: grid; gap: 6px; justify-items: center; opacity: 0; animation: lore-stagger-in .5s var(--ease-out-expo) both; animation-delay: calc(var(--i) * 100ms); }
-.lore-optional-tag { padding: 2px 7px; border: 1px solid rgb(240 199 94 / 46%); border-radius: 99px; background: rgb(240 199 94 / 12%); color: var(--gold); font: 700 9px/1 var(--display); text-transform: uppercase; letter-spacing: .04em; }
+.lore-optional-tag { padding: 2px 7px; border: 1px solid rgb(240 199 94 / 46%); border-radius: 99px; background: rgb(240 199 94 / 12%); color: var(--gold); font: 700 11px/1 var(--display); text-transform: uppercase; letter-spacing: .04em; }
 .lore-devpick { width: clamp(60px, 26vmin, 116px); display: grid; gap: 7px; justify-items: center; opacity: .5; transform: translateY(6px) scale(.96); transition: opacity 120ms linear, transform 120ms linear; }
 .lore-stage-scene[data-active="true"] .lore-devpick { opacity: calc(.5 + .5 * var(--lore-p0, 0)); transform: translateY(calc(6px - 6px * var(--lore-p0, 0))) scale(calc(.96 + .04 * var(--lore-p0, 0))); }
-.lore-devpick-badge { display: flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 99px; border: 1px solid rgb(168 255 96 / 48%); background: rgb(168 255 96 / 12%); color: var(--global); font: 700 10px/1 var(--display); }
+.lore-devpick-badge { display: flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 99px; border: 1px solid rgb(168 255 96 / 48%); background: rgb(168 255 96 / 12%); color: var(--global); font: 700 11px/1 var(--display); }
 
 /* -- 4. X-Men -- */
 .lore-scene-xmen { display: grid; justify-items: center; gap: 18px; }
@@ -155,13 +155,13 @@
 .lore-eq-tile { padding: 14px 16px; display: grid; gap: 4px; border-radius: 12px; font: 700 13px/1 var(--display); transition: opacity 120ms linear, transform 120ms linear; }
 .lore-eq-tile.required { border: 1px solid color-mix(in srgb, var(--lore-accent) 42%, transparent); background: color-mix(in srgb, var(--lore-accent) 10%, transparent); color: var(--text); }
 .lore-eq-tile.bonus { border: 1px solid var(--border); background: var(--base); color: var(--muted); }
-.lore-eq-tile small { color: var(--muted); font: 650 9px/1 var(--display); text-transform: uppercase; letter-spacing: .05em; }
+.lore-eq-tile small { color: var(--muted); font: 650 11px/1 var(--display); text-transform: uppercase; letter-spacing: .05em; }
 .lore-eq-op { color: var(--muted); font: 700 18px/1 var(--display); }
 .lore-eq-result { width: 84px; height: 84px; position: relative; display: grid; place-content: center; border-radius: 50%; background: conic-gradient(var(--lore-accent) var(--lore-pct, 0deg), var(--border) 0deg); }
 .lore-eq-result::before { content: ""; position: absolute; inset: 7px; z-index: 0; border-radius: 50%; background: var(--canvas); box-shadow: inset 0 0 0 1px var(--border); }
 .lore-eq-result strong, .lore-eq-result small { position: relative; z-index: 1; }
 .lore-eq-result strong { font: 750 20px/1 var(--display); }
-.lore-eq-result small { margin-top: 3px; display: block; color: var(--muted); font: 650 9px/1 var(--display); text-transform: uppercase; }
+.lore-eq-result small { margin-top: 3px; display: block; color: var(--muted); font: 650 11px/1 var(--display); text-transform: uppercase; }
 .lore-eq-bonus { display: flex; gap: 10px; transition: opacity 120ms linear, transform 120ms linear; }
 .lore-stage-scene[data-active="true"] .lore-eq-bonus { opacity: calc(1 - .6 * var(--lore-p0, 0)); transform: translateY(calc(4px * var(--lore-p0, 0))) scale(calc(1 - .05 * var(--lore-p0, 0))); }
 .lore-eq-caption { margin: 0; color: var(--secondary); font-size: 14px; opacity: 0; transition: opacity 120ms linear; }
@@ -190,12 +190,12 @@
 }
 .lore-finale-days { padding: 14px; text-align: center; border: 1px solid var(--border); border-radius: 12px; background: var(--base); }
 .lore-finale-days strong { display: block; font: 750 32px/1 var(--display); color: var(--global); }
-.lore-finale-days small { color: var(--muted); font: 650 10px/1 var(--display); text-transform: uppercase; letter-spacing: .05em; }
+.lore-finale-days small { color: var(--muted); font: 650 11px/1 var(--display); text-transform: uppercase; letter-spacing: .05em; }
 .lore-finale-next { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--raised); color: var(--text); cursor: pointer; text-align: left; }
 .lore-finale-next:hover { border-color: var(--lore-accent); background: var(--hover); }
 .lore-finale-next .lore-poster { width: 46px; flex: 0 0 auto; }
 .lore-finale-next span { display: grid; gap: 3px; min-width: 0; }
-.lore-finale-next small { color: var(--muted); font: 700 9px/1 var(--display); letter-spacing: .05em; }
+.lore-finale-next small { color: var(--muted); font: 700 11px/1 var(--display); letter-spacing: .05em; }
 .lore-finale-next strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 650 13px/1.2 var(--display); }
 
 /* -- Rail + swipe hint -- */
@@ -221,7 +221,7 @@
 @media (max-width: 580px) {
   .lore-shell { --lore-bar-h: calc(54px + env(safe-area-inset-top, 0px)); }
   .lore-topbar { padding: env(safe-area-inset-top, 0px) 14px 0; }
-  .lore-back span, .lore-chapter-label span { font-size: 10px; }
+  .lore-back span, .lore-chapter-label span { font-size: 11px; }
   .lore-chapter-title { font-size: clamp(24px, 7vw, 30px); }
 }
 
@@ -253,7 +253,7 @@
   .lore-scene-optional { gap: 2px; }
   .lore-required-line, .lore-optional-row { gap: 4px; }
   .lore-required-line .lore-poster, .lore-optional-chip, .lore-devpick { width: clamp(28px, 10vmin, 48px); }
-  .lore-optional-tag, .lore-devpick-badge { padding: 1px 5px; font-size: 8px; }
+  .lore-optional-tag, .lore-devpick-badge { padding: 1px 5px; font-size: 11px; }
 }
 
 @media (hover: none) {
