@@ -1,9 +1,9 @@
 /* Drawer frame and the dialogs: confirmation, skip, catch-up, recovery code, account. Split from globals.css (package 2.4); the rules are unchanged and keep their order. */
 .drawer-shell { position: fixed; inset: 0; z-index: 80; display: flex; justify-content: flex-end; }
-.drawer-backdrop { position: absolute; inset: 0; border: 0; background: rgb(4 6 10 / 72%); backdrop-filter: blur(5px); cursor: default; animation: fade-in .18s ease both; }
+.drawer-backdrop { position: absolute; inset: 0; border: 0; background: rgb(4 6 10 / 84%); cursor: default; animation: fade-in .18s ease both; }
 .detail-drawer { width: min(580px, 100%); height: 100%; position: relative; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--canvas); border-left: 1px solid var(--border); box-shadow: -30px 0 80px rgb(0 0 0 / 40%); animation: slide-in .24s ease both; }
 .confirmation-shell { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; }
-.confirmation-backdrop { position: absolute; inset: 0; border: 0; background: rgb(4 6 10 / 78%); backdrop-filter: blur(6px); animation: fade-in .18s ease both; }
+.confirmation-backdrop { position: absolute; inset: 0; border: 0; background: rgb(4 6 10 / 88%); animation: fade-in .18s ease both; }
 .confirmation-dialog { width: min(460px, 100%); position: relative; padding: 25px; border: 1px solid rgb(255 125 137 / 38%); border-radius: 16px; outline: 0; background: linear-gradient(145deg, var(--raised), var(--canvas)); box-shadow: 0 28px 90px rgb(0 0 0 / 52%); animation: dialog-in .2s ease both; }
 @keyframes dialog-in { from { transform: translateY(10px) scale(.98); opacity: 0; } }
 .confirmation-icon { width: 44px; height: 44px; margin-bottom: 16px; display: grid; place-items: center; border: 1px solid rgb(255 125 137 / 36%); border-radius: 12px; background: rgb(255 125 137 / 9%); color: var(--error); }
@@ -131,3 +131,8 @@
 .account-section .form-error, .account-done { width: 100%; margin: 0; }
 .account-done, .auth-notice { padding: 10px; display: flex; align-items: center; gap: 7px; border: 1px solid rgb(100 230 154 / 34%); border-radius: 8px; background: rgb(100 230 154 / 7%); color: var(--complete); font-size: 12px; }
 .auth-notice { margin-bottom: 4px; }
+
+/* Scrolling (gap C40): the overlay backdrops are plain, with no blur, and the page's endless
+   animations (the billboard's slow zoom, the pulsing dots) pause while an overlay covers them, so
+   the browser has nothing to redraw under a panel being scrolled. */
+.app-shell:has(.drawer-shell, .confirmation-shell, .palette-shell, .achievement-moment) :is(.up-next-backdrop img, .pulse-dot) { animation-play-state: paused; }

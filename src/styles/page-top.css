@@ -13,7 +13,7 @@
 .up-next-meta i { width: 4px; height: 4px; border-radius: 50%; background: var(--muted); }
 .up-next-summary { max-width: 640px; margin: 5px 0 0; overflow: hidden; color: var(--secondary); font-size: 14px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
 .up-next-actions { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.up-next-actions .secondary-action { background: rgb(13 21 16 / 72%); backdrop-filter: blur(8px); text-decoration: none; }
+.up-next-actions .secondary-action { background: rgb(13 21 16 / 86%); text-decoration: none; }
 .up-next-actions .secondary-action:hover { color: var(--text); border-color: var(--accent); }
 .up-next-primary { min-width: 190px; }
 .up-next-primary[data-saving] { cursor: progress; }
@@ -21,7 +21,7 @@
 
 .up-next-chips { margin: 10px 0 0; padding: 0 0 2px; display: flex; gap: 8px; overflow-x: auto; list-style: none; scrollbar-width: none; }
 .up-next-chips::-webkit-scrollbar { display: none; }
-.up-next-chips button { max-width: 260px; min-height: 36px; padding: 4px 10px 4px 4px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 9px; background: rgb(13 21 16 / 72%); color: var(--secondary); cursor: pointer; text-align: left; backdrop-filter: blur(8px); transition: .18s ease; }
+.up-next-chips button { max-width: 260px; min-height: 36px; padding: 4px 10px 4px 4px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 9px; background: rgb(13 21 16 / 86%); color: var(--secondary); cursor: pointer; text-align: left; transition: .18s ease; }
 .up-next-chips button:hover { border-color: var(--accent); color: var(--text); }
 .up-next-chips button > svg { flex: 0 0 auto; color: var(--muted); }
 .up-next-chip-poster { width: 20px; height: 28px; position: relative; flex: 0 0 auto; overflow: hidden; border-radius: 4px; }
@@ -37,7 +37,7 @@
 .doom-clock.compact .flap-digit { width: 23px; height: 31px; font-size: 21px; }
 .doom-clock.compact .flap-colon { padding-bottom: 12px; font-size: 17px; }
 .doom-clock.compact .doom-clock-caption { margin-top: 9px; }
-.doom-chip { margin: 0; display: none; align-items: center; gap: 8px; padding: 7px 11px; border: 1px solid rgb(168 255 96 / 44%); border-radius: 99px; background: rgb(13 21 16 / 78%); color: var(--text); font: 700 12px/1 var(--display); letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; backdrop-filter: blur(8px); }
+.doom-chip { margin: 0; display: none; align-items: center; gap: 8px; padding: 7px 11px; border: 1px solid rgb(168 255 96 / 44%); border-radius: 99px; background: rgb(13 21 16 / 90%); color: var(--text); font: 700 12px/1 var(--display); letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---- Status strip ---- */
 .page-top { padding-top: 14px; padding-bottom: 0; }

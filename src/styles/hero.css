@@ -2,7 +2,7 @@
 @keyframes ken-burns-drift { from { transform: scale(1); } to { transform: scale(1.07); } }
 .pulse-dot { width: 8px; height: 8px; display: inline-block; border-radius: 50%; background: var(--global); box-shadow: 0 0 14px var(--global); animation: pulse 2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .45; transform: scale(.78); } }
-.doom-clock { min-width: 350px; padding: 17px 20px; border: 1px solid rgb(168 255 96 / 44%); border-radius: 14px; background: rgb(13 21 16 / 76%); box-shadow: 0 0 34px rgb(168 255 96 / 6%); backdrop-filter: blur(12px); }
+.doom-clock { min-width: 350px; padding: 17px 20px; border: 1px solid rgb(168 255 96 / 44%); border-radius: 14px; background: rgb(13 21 16 / 88%); box-shadow: 0 0 34px rgb(168 255 96 / 6%); }
 .doom-clock-head { margin-bottom: 13px; display: flex; align-items: center; gap: 8px; color: var(--secondary); font: 700 11px/1 var(--display); letter-spacing: .11em; }
 .flap-row { display: flex; align-items: flex-end; justify-content: center; gap: 5px; }
 .flap-colon { padding-bottom: 15px; color: var(--muted); font: 400 20px/1 var(--display-cine); }

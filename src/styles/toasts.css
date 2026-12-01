@@ -4,7 +4,7 @@
 .delight-stack { position: fixed; top: calc(68px + 14px); right: max(24px, env(safe-area-inset-right)); z-index: 95; display: grid; gap: 10px; width: min(360px, calc(100vw - 32px)); }
 /* While offline the chip hangs below the top bar: keep the toasts clear of it. */
 .app-shell[data-sync="offline"] .delight-stack { top: calc(68px + 52px); }
-.delight-toast { position: relative; padding: 12px 34px 12px 14px; display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(145deg, rgb(19 32 25 / 95%), rgb(13 21 16 / 92%)); box-shadow: var(--shadow); backdrop-filter: blur(12px); animation: toast-in var(--dur-med) var(--ease-out-expo) both; }
+.delight-toast { position: relative; padding: 12px 34px 12px 14px; display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(145deg, rgb(19 32 25 / 95%), rgb(13 21 16 / 92%)); box-shadow: var(--shadow); animation: toast-in var(--dur-med) var(--ease-out-expo) both; }
 .delight-toast.unlock { border-color: rgb(168 255 96 / 42%); }
 .delight-toast.checkpoint { border-color: rgb(101 214 163 / 38%); }
 .delight-toast.milestone { border-color: rgb(240 199 94 / 46%); background: linear-gradient(145deg, rgb(240 199 94 / 10%), rgb(13 21 16 / 94%)); }

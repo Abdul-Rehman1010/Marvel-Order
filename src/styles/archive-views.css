@@ -3,7 +3,7 @@
    next to the rules they change. */
 
 /* ---- Toolbar ---- */
-.archive-toolbar { position: sticky; top: 68px; z-index: 15; margin: 30px 0 14px; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 14px; background: rgb(10 17 12 / 92%); box-shadow: 0 14px 34px rgb(0 0 0 / 26%); backdrop-filter: blur(16px); }
+.archive-toolbar { position: sticky; top: 68px; z-index: 15; margin: 30px 0 14px; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 14px; background: rgb(10 17 12 / 97%); box-shadow: 0 14px 34px rgb(0 0 0 / 26%); }
 .archive-title { min-width: 0; padding: 0 6px 0 4px; display: grid; gap: 4px; }
 .archive-title h2 { margin: 0; font: 750 17px/1.1 var(--display); letter-spacing: -.01em; white-space: nowrap; }
 .archive-count { color: var(--muted); font: 650 12px/1 var(--display); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -159,7 +159,7 @@ button.era-label[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .poster-tile img { object-fit: cover; transition: filter .3s ease; }
 .timeline-poster.is-watched .poster-tile img { filter: brightness(.5) saturate(.7); }
 .timeline-poster.is-skipped .poster-tile img { filter: grayscale(.8) brightness(.55); }
-.poster-number { position: absolute; top: 7px; left: 7px; z-index: 2; padding: 3px 5px; border: 1px solid rgb(255 255 255 / 25%); border-radius: 5px; background: rgb(11 14 20 / 75%); color: var(--text); font: 700 11px/1 var(--display); backdrop-filter: blur(6px); }
+.poster-number { position: absolute; top: 7px; left: 7px; z-index: 2; padding: 3px 5px; border: 1px solid rgb(255 255 255 / 25%); border-radius: 5px; background: rgb(11 14 20 / 86%); color: var(--text); font: 700 11px/1 var(--display); }
 .poster-optional { position: absolute; top: 7px; right: 7px; z-index: 2; padding: 3px 6px; border: 1px solid rgb(232 196 119 / 50%); border-radius: 99px; background: rgb(30 26 13 / 85%); color: var(--optional); font: 700 11px/1 var(--display); }
 .poster-status { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; pointer-events: none; }
 .poster-status.locked, .poster-status.scheduled { background: repeating-linear-gradient(135deg, rgb(11 14 20 / 58%) 0 14px, rgb(11 14 20 / 42%) 14px 28px); }

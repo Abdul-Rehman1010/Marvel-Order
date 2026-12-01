@@ -1758,3 +1758,13 @@ Each package appends here when it is done: what changed, anything that differs f
 - Browser suite against a production build: 135 passed, 6 skipped, in 7.5 minutes. Layout numbers unchanged: 1440 664 / 6,278 px, 1366 663 / 6,277 px, 390 922 / 12,274 px; text under 11 px 0 (shot 24, Stats, included); no overflow.
 - Looked at: Stats at 1440 and 390 (the phone badges were one per row; now two), the chart's table, and the Space Stone moment.
 - `marvel-vault.db` was not used by any run of this package. `src/lib/watch-links.ts` and `public/watch-links.csv` untouched. No commit or push.
+
+**Scrolling fix: no backdrop blur** (Opus, 2026-12-02; the owner's report that every scroll inside a panel felt slow or hanging).
+- Cause, measured on a production build: every overlay's full-screen `backdrop-filter: blur()` made the browser re-blur the whole screen on each scrolled frame, on top of the page's own blurred surfaces and its endless animations. The drawer, catch-up list and Stats took 83–104 ms a frame (about 10 fps), and the main page 33 ms.
+- Changed (CSS only):
+  - removed the blur from the drawer, dialog and palette backdrops, the top bar, the sticky archive toolbar, the billboard's buttons and chips, the clock and its phone chip, the sync chip, the toasts, the poster number, and the drawer's close button and command bar;
+  - made each of those backgrounds slightly more opaque so it looks the same;
+  - paused the billboard's slow zoom and the pulsing dots while a drawer, dialog, palette or achievement moment is open (`overlays.css`).
+  - The sign-in screen's two glass panels and the locked-poster colour filter are unchanged.
+- After: 16.7 ms a frame (60 fps) in the drawer, the catch-up list, Stats and the main page. With the processor slowed 4×, long lists still drop some frames (gap C41).
+- Checks: `npm test` 454 passed (one run straight after the build had 2 failures that did not repeat in four runs, gap G15); browser suite 135 passed, 6 skipped; layout numbers unchanged (1440 664 / 6,278 px, 1366 663 / 6,277 px, 390 922 / 12,274 px), text under 11 px 0, no overflow; the drawer and catch-up screenshots looked at.

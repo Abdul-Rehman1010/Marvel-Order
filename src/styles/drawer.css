@@ -4,7 +4,7 @@
 .drawer-hero { height: 220px; position: relative; overflow: hidden; }
 .drawer-hero img { object-fit: cover; object-position: center; animation: ken-burns-drift 20s ease-in-out infinite alternate; }
 .drawer-hero-scrim { position: absolute; inset: 0; background: linear-gradient(0deg, var(--canvas), transparent 76%), linear-gradient(90deg, rgb(11 14 20 / 52%), transparent); }
-.close-button { width: 40px; height: 40px; position: sticky; top: 14px; float: right; z-index: 6; margin: 14px 14px 0 0; display: grid; place-items: center; border: 1px solid rgb(255 255 255 / 18%); border-radius: 10px; background: rgb(11 14 20 / 82%); color: var(--text); cursor: pointer; backdrop-filter: blur(8px); }
+.close-button { width: 40px; height: 40px; position: sticky; top: 14px; float: right; z-index: 6; margin: 14px 14px 0 0; display: grid; place-items: center; border: 1px solid rgb(255 255 255 / 18%); border-radius: 10px; background: rgb(11 14 20 / 92%); color: var(--text); cursor: pointer; }
 .close-button:hover { border-color: var(--accent); background: var(--hover); }
 .drawer-title { position: absolute; inset: auto 26px 22px; }
 .drawer-title h2 { margin: 8px 0 0; font: 730 clamp(29px, 5vw, 42px)/1.02 var(--display); letter-spacing: -.04em; }
@@ -71,7 +71,7 @@ button.viewing-path-row:hover { border-color: var(--global); background: var(--h
 .lore-brief { padding: 15px; border-left: 2px solid var(--global); background: rgb(168 255 96 / 8%); }
 .lore-brief span { display: flex; align-items: center; gap: 7px; color: var(--global); font: 700 11px/1 var(--display); letter-spacing: .07em; }
 .lore-brief p { margin: 8px 0 0; color: var(--secondary); font-size: 13px; line-height: 1.55; }
-.drawer-command-bar { position: relative; z-index: 8; padding: 12px 26px max(12px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px; border-top: 1px solid var(--border); background: rgb(10 16 12 / 96%); box-shadow: 0 -14px 32px rgb(0 0 0 / 28%); backdrop-filter: blur(14px); }
+.drawer-command-bar { position: relative; z-index: 8; padding: 12px 26px max(12px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px; border-top: 1px solid var(--border); background: rgb(10 16 12 / 98%); box-shadow: 0 -14px 32px rgb(0 0 0 / 28%); }
 .drawer-command-bar.single { grid-template-columns: 1fr; }
 /* A quieter row under the main actions: "Mark all N remaining" (2.3) and Skip / Un-skip (2.2). */
 .drawer-secondary-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }

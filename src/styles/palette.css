@@ -1,6 +1,6 @@
 /* Command palette. Split from globals.css (package 2.4); the rules are unchanged and keep their order. */
 .palette-shell { position: fixed; inset: 0; z-index: 110; display: flex; justify-content: center; padding-top: min(14vh, 120px); }
-.palette-backdrop { position: absolute; inset: 0; border: 0; background: rgb(4 6 10 / 72%); backdrop-filter: blur(5px); cursor: default; animation: fade-in .18s ease both; }
+.palette-backdrop { position: absolute; inset: 0; border: 0; background: rgb(4 6 10 / 84%); cursor: default; animation: fade-in .18s ease both; }
 .command-palette { width: min(600px, calc(100vw - 32px)); max-height: min(70vh, 560px); position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: linear-gradient(160deg, var(--raised), var(--canvas)); box-shadow: 0 30px 90px rgb(0 0 0 / 55%); animation: dialog-in .2s ease both; }
 .palette-search { padding: 14px 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); color: var(--muted); }
 .palette-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 15px; }
